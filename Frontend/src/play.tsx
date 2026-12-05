@@ -1,0 +1,245 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
+import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
+import { collectedPreview, demoResults, demoTable } from './demo';
+import type { Card, TableView } from './match';
+import { createOfflineMatch } from './offline';
+import { useCopy, useSession } from './state';
+import { CardHand, FloorIndicator, GameTable, Scoreboard, type PreviewPhase } from './table';
+import { colors, motion, spacing } from './theme';
+import { Body, BurgundyButton, GoldButton, Heading, Icon, LeaderboardRow, LoadingIndicator, Screen } from './ui';
+
+function useDemoView() {
+  const { overtime } = useLocalSearchParams<{ overtime?: string }>();
+  const { format, name, avatar } = useSession();
+  const extra = format === 'teams' && overtime === '1';
+  const view = useMemo(() => demoTable(format, { name, avatar }, extra), [format, name, avatar, extra]);
+  return { view, extra };
+}
+
+function useScoreLabels(view: TableView) {
+  const t = useCopy();
+  return view.format === 'teams' ? [t('teamA'), t('teamB')] : view.seats.map(({ name }) => name);
+}
+
+export function TableScreen() {
+  const { offline } = useLocalSearchParams<{ offline?: string }>();
+  return offline === '1' ? <OfflineTable /> : <DemoTableScreen />;
+}
+
+function DemoTableScreen() {
+  const { view } = useDemoView();
+  return <TablePreview key={`${view.format}-${view.floor}`} view={view} />;
+}
+
+function OfflineTable() {
+  const t = useCopy();
+  const { format, name, avatar } = useSession();
+  const [match] = useState(() => createOfflineMatch(format, Array.from(
+    { length: format === 'three' ? 3 : 4 },
+    (_, seat) => ({
+      id: `p${seat}`,
+      name: seat === 0 ? name : `${t('localPlayer')} ${seat + 1}`,
+      avatar: seat === 0 ? avatar : seat,
+    }),
+  )));
+  const [snapshot, setSnapshot] = useState(match.getView);
+  const { view, phase, revision, deckSize, legal, lastTrick, floorScores, winner, overtimeRequired } = snapshot;
+  const labels = useScoreLabels(view);
+  const submit = (command: Parameters<typeof match.submit>[1]) => {
+    if (match.getView().revision === revision) setSnapshot(match.submit(revision, command));
+  };
+  const continueMatch = () => submit({ type: 'continue' });
+
+  if (winner !== undefined) {
+    const rows = labels.map((label, index) => ({
+      label, score: view.scores[index], avatar: view.seats[index].avatar,
+    })).sort((a, b) => b.score - a.score);
+    return (
+      <Screen title="matchResults">
+        <Heading>{t('matchWinner')} · {labels[winner]}</Heading>
+        {rows.map((row, index) => (
+          <LeaderboardRow key={index} rank={1 + rows.findIndex(({ score }) => score === row.score)}
+            name={row.label} avatar={row.avatar} score={String(row.score)} />
+        ))}
+        <GoldButton label={t('replay')} onPress={() => router.dismissTo('/config')} />
+        <BurgundyButton label={t('home')} onPress={() => router.dismissTo('/home')} />
+      </Screen>
+    );
+  }
+
+  if (phase === 'floor') {
+    return (
+      <Screen title="floorResults">
+        <Heading>{t('floor')} {view.floor}</Heading>
+        <Body gold>{t('floorPoints')}</Body>
+        <Scoreboard labels={labels} scores={floorScores} />
+        <Body gold>{t('cumulative')}</Body>
+        <Scoreboard labels={labels} scores={view.scores} />
+        {overtimeRequired && <Body>{t('overtimeBody')}</Body>}
+        <GoldButton label={t(overtimeRequired ? 'overtime' : view.floor >= 5 ? 'matchResults' : 'next')}
+          onPress={continueMatch} />
+      </Screen>
+    );
+  }
+
+  const actor = view.seats[view.turnSeat].name;
+  return (
+    <Screen title="table">
+      <FloorIndicator view={view} />
+      <Scoreboard labels={labels} scores={view.scores} />
+      {phase === 'cut' ? (
+        <OfflineCut key={view.floor} view={view} deckSize={deckSize}
+          onCut={(split) => submit({ type: 'cut', split })} />
+      ) : (
+        <GameTable view={view} phase={phase === 'trick' ? 'collect' : 'hand'}
+          played={view.played} onCut={() => {}} live />
+      )}
+      {phase === 'handoff' && <>
+        <Heading>{t('handoff')} {actor}</Heading>
+        <GoldButton label={t('revealHand')} onPress={() => submit({ type: 'reveal' })} />
+      </>}
+      {phase === 'play' && <>
+        <Body gold>{t('turn')} · {actor}</Body>
+        {legal.length < view.hand.length && <Body>{t('followSuit')}</Body>}
+        <OfflineHand key={revision} hand={view.hand} legal={legal}
+          onPlay={(card) => submit({ type: 'play', card })} />
+      </>}
+      {lastTrick && <>
+        <Body gold>{t('trickWinner')} · {view.seats[lastTrick.winner].name} ({lastTrick.points})</Body>
+        <GoldButton label={t('next')} onPress={continueMatch} />
+      </>}
+    </Screen>
+  );
+}
+
+function OfflineCut({ view, deckSize, onCut }: {
+  view: TableView; deckSize: number; onCut: (split: number) => void;
+}) {
+  const t = useCopy();
+  const [input, setInput] = useState(String(Math.floor(deckSize / 2)));
+  const split = Number(input);
+  const valid = /^\d+$/.test(input) && split > 0 && split < deckSize;
+  const cut = () => { if (valid) onCut(split); };
+  const label = `${t('cutPosition')} (1–${deckSize - 1})`;
+  return (
+    <>
+      <GameTable view={view} phase="cut" played={view.played} onCut={cut} live />
+      <Body gold>{t('cutter')} · {view.seats[view.cutterSeat].name}</Body>
+      <Body>{label}</Body>
+      <TextInput accessibilityLabel={label} keyboardType="number-pad" maxLength={2}
+        value={input} onChangeText={setInput} style={styles.cutInput} />
+      <GoldButton label={t('cut')} onPress={cut} disabled={!valid} />
+    </>
+  );
+}
+
+function OfflineHand({ hand, legal, onPlay }: {
+  hand: readonly Card[]; legal: readonly Card[]; onPlay: (card: Card) => void;
+}) {
+  const t = useCopy();
+  const [selected, setSelected] = useState<Card | null>(null);
+  return (
+    <>
+      <CardHand cards={hand} onSelect={setSelected}
+        canPlay={(card) => legal.some(({ rank, suit }) => rank === card.rank && suit === card.suit)} />
+      <GoldButton label={t('playCard')} disabled={!selected}
+        onPress={() => { if (selected) onPlay(selected); }} />
+    </>
+  );
+}
+
+const previewTransitions: Partial<Record<PreviewPhase, readonly [PreviewPhase, number]>> = {
+  splitting: ['deal', motion.cut],
+  deal: ['hand', motion.deal],
+  collect: ['collected', motion.collect],
+};
+
+function TablePreview({ view }: { view: TableView }) {
+  const [phase, setPhase] = useState<PreviewPhase>('cut');
+  const t = useCopy();
+  const labels = useScoreLabels(view);
+  useEffect(() => {
+    const transition = previewTransitions[phase];
+    if (!transition) return;
+    const [next, duration] = transition;
+    const timer = setTimeout(() => setPhase(next), duration);
+    return () => clearTimeout(timer);
+  }, [phase]);
+  const played = phase === 'collect' ? collectedPreview(view) : view.played;
+  return (
+    <Screen title="table">
+      <Body center>{t('preview')}</Body>
+      {view.floor > 5 && <Body center gold>{t('overtimeBody')}</Body>}
+      <FloorIndicator view={view} />
+      <Scoreboard labels={labels} scores={view.scores} />
+      <GameTable view={view} phase={phase} played={played} onCut={() => setPhase('splitting')} />
+      {phase === 'cut' && <>
+        <Body>{t('cutter')} · {view.seats[view.cutterSeat].name}</Body>
+        <GoldButton label={t('cut')} onPress={() => setPhase('splitting')} />
+      </>}
+      {phase === 'splitting' && <LoadingIndicator label={t('cutting')} />}
+      {phase === 'deal' && <>
+        <LoadingIndicator label={t('dealing')} />
+        <Body>{t('recipient')} · {view.seats[view.firstRecipient].name}</Body>
+      </>}
+      {phase === 'hand' && <>
+        <Body gold>{t('turn')} · {view.seats[view.turnSeat].name}</Body>
+        <CardHand cards={view.hand} />
+        <BurgundyButton label={t('showTrick')} onPress={() => setPhase('collect')} />
+      </>}
+      {phase === 'collect' && <LoadingIndicator label={t('collect')} />}
+      {phase === 'collected' && <GoldButton label={t(view.floor > 5 ? 'floorResults' : 'sampleFloorResults')} onPress={() => router.push({
+        pathname: '/floor-results', params: { overtime: view.floor > 5 ? '1' : '0' },
+      })} />}
+    </Screen>
+  );
+}
+
+export function FloorResultsScreen() {
+  const { view, extra } = useDemoView();
+  const t = useCopy();
+  const labels = useScoreLabels(view);
+  const tie = view.format === 'teams' && !extra;
+  return (
+    <Screen title="floorResults">
+      <View style={styles.emblem}><Icon name="crown-outline" size={64} /></View>
+      <Heading>{t('floor')} {extra ? 6 : 5}</Heading>
+      <Body center>{t('preview')} · {t('cumulative')}</Body>
+      <Scoreboard labels={labels} scores={demoResults(view.format, extra)} />
+      {tie && <Body center gold>{t('overtimeBody')}</Body>}
+      <GoldButton label={t(tie ? 'overtime' : 'matchResults')} onPress={() => {
+        if (tie) router.push({ pathname: '/table', params: { overtime: '1' } });
+        else router.push({ pathname: '/match-results', params: { overtime: extra ? '1' : '0' } });
+      }} />
+    </Screen>
+  );
+}
+
+export function MatchResultsScreen() {
+  const { view } = useDemoView();
+  const t = useCopy();
+  const labels = useScoreLabels(view);
+  const rows = demoResults(view.format, view.format === 'teams').map((score, index) => ({
+    score, name: labels[index], avatar: view.seats[index].avatar,
+  })).sort((a, b) => b.score - a.score);
+  return (
+    <Screen title="matchResults">
+      <Animated.View entering={FadeInDown.duration(motion.reveal).reduceMotion(ReduceMotion.System)} style={styles.emblem}>
+        <Icon name="trophy-award" size={72} /><Heading>{t('victory')}</Heading>
+        <Body center gold>{t('demoWinner')} · {rows[0].name}</Body>
+      </Animated.View>
+      {rows.map(({ name, avatar, score }, index) => (
+        <LeaderboardRow key={index} rank={index + 1} name={name} avatar={avatar} score={String(score)} />
+      ))}
+      <GoldButton label={t('replay')} onPress={() => router.dismissTo('/config')} />
+      <BurgundyButton label={t('home')} onPress={() => router.dismissTo('/home')} />
+    </Screen>
+  );
+}
+const styles = StyleSheet.create({
+  emblem: { alignItems: 'center', gap: spacing.sm },
+  cutInput: { color: colors.ivory, borderColor: colors.goldBorder, borderWidth: 1,
+    borderRadius: 8, padding: spacing.sm, minHeight: 44 },
+});
