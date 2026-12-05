@@ -4,7 +4,7 @@ KATI V — Peskatesh Card Game is a traditional Albanian card game adapted for A
 
 ## Tables and seats
 
-A table has exactly three or four participants. Humans and AI bots follow the same rules, and bots can win.
+Online tables have exactly four seats. Players choose 1v1 (four individual players, free-for-all) or 2v2 (two teams of two). Offline tables support three or four seats. Humans and AI bots follow the same rules, and bots can win.
 
 | Format | Seats | Example lineups |
 | --- | ---: | --- |
@@ -12,7 +12,7 @@ A table has exactly three or four participants. Humans and AI bots follow the sa
 | Free-for-all | 4 | Four humans, one human and three bots, or two humans and two bots |
 | Teams (2v2) | 4 | Two human pairs, a human pair against a bot pair, or mixed pairs |
 
-Human head-to-head play takes place at a populated free-for-all table with bots. The product design includes public online matchmaking, private invitation-code rooms, offline pass-and-play on one device, and offline games against AI. Offline and private-room hosts can arrange seats, select the format and partners, and fill open seats with bots. Public matchmaking may assign teams. Partners sit opposite each other at seats 0 and 2 or seats 1 and 3. Seats and teams stay fixed throughout the match, including overtime.
+Human head-to-head play takes place at a populated free-for-all table with bots. The product design includes public online matchmaking, private invitation-code rooms, offline pass-and-play on one device, and offline games against AI. Offline and private-room hosts can arrange seats, select an available format and partners, and fill open seats with bots. Private online rooms use the same four-seat formats as public tables. Public matchmaking may assign teams. Partners sit opposite each other at seats 0 and 2 or seats 1 and 3. Seats and teams stay fixed throughout the match, including overtime.
 
 ## Deck, cutting, and dealing
 

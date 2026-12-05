@@ -7,10 +7,10 @@
     "platforms": ["ios", "android"],
     "icon": "./assets/icon.png",
     "backgroundColor": "#050e0b",
-    "orientation": "portrait",
+    "orientation": "landscape",
     "userInterfaceStyle": "dark",
     "ios": { "bundleIdentifier": "io.kativ.mobile", "supportsTablet": true },
     "android": { "package": "io.kativ.mobile", "edgeToEdgeEnabled": true },
-    "plugins": ["expo-router"]
+    "plugins": ["expo-router", "./plugins/with-ios-scene.cjs"]
   }
 }

@@ -1,21 +1,25 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { collectedPreview, demoResults, demoTable } from './demo';
 import type { Card, TableView } from './match';
 import { createOfflineMatch } from './offline';
+import { canEnterOnlineTable, getOnlineTable } from './online-table-catalog';
 import { useCopy, useSession } from './state';
 import { CardHand, FloorIndicator, GameTable, Scoreboard, type PreviewPhase } from './table';
 import { colors, motion, spacing } from './theme';
 import { Body, BurgundyButton, GoldButton, Heading, Icon, LeaderboardRow, LoadingIndicator, Screen } from './ui';
 
 function useDemoView() {
-  const { overtime } = useLocalSearchParams<{ overtime?: string }>();
-  const { format, name, avatar } = useSession();
+  const { overtime, cityTable, onlineFormat } = useLocalSearchParams<{
+    overtime?: string; cityTable?: string; onlineFormat?: string;
+  }>();
+  const { format: sessionFormat, mode, name, avatar } = useSession();
+  const format = mode === 'online' ? (onlineFormat === 'teams' ? 'teams' : 'four') : sessionFormat;
   const extra = format === 'teams' && overtime === '1';
   const view = useMemo(() => demoTable(format, { name, avatar }, extra), [format, name, avatar, extra]);
-  return { view, extra };
+  return { view, extra, cityTable, onlineFormat };
 }
 
 function useScoreLabels(view: TableView) {
@@ -23,8 +27,23 @@ function useScoreLabels(view: TableView) {
   return view.format === 'teams' ? [t('teamA'), t('teamB')] : view.seats.map(({ name }) => name);
 }
 
+function TableLayout({ table, children }: { table: ReactNode; children: ReactNode }) {
+  return <View style={styles.tableLayout}>
+    <View style={styles.tableSurface}>{table}</View>
+    <View style={styles.tableControls}>{children}</View>
+  </View>;
+}
+
 export function TableScreen() {
-  const { offline } = useLocalSearchParams<{ offline?: string }>();
+  const { offline, cityTable } = useLocalSearchParams<{ offline?: string; cityTable?: string }>();
+  const mode = useSession((state) => state.mode);
+  if (mode === 'online' || cityTable) {
+    const table = getOnlineTable(cityTable);
+    if (mode !== 'online' || !table || !canEnterOnlineTable(table.fee)) {
+      return <Redirect href="/online-tables" />;
+    }
+    return <DemoTableScreen />;
+  }
   return offline === '1' ? <OfflineTable /> : <DemoTableScreen />;
 }
 
@@ -85,37 +104,42 @@ function OfflineTable() {
   }
 
   const actor = view.seats[view.turnSeat].name;
+  const summary = <>
+    <FloorIndicator view={view} />
+    <Scoreboard labels={labels} scores={view.scores} />
+  </>;
   return (
-    <Screen title="table">
-      <FloorIndicator view={view} />
-      <Scoreboard labels={labels} scores={view.scores} />
+    <Screen title="table" wide>
       {phase === 'cut' ? (
-        <OfflineCut key={view.floor} view={view} deckSize={deckSize}
-          onCut={(split) => submit({ type: 'cut', split })} />
+        <OfflineCut key={view.floor} view={view} deckSize={deckSize} onCut={(split) => submit({ type: 'cut', split })}>
+          {summary}
+        </OfflineCut>
       ) : (
-        <GameTable view={view} phase={phase === 'trick' ? 'collect' : 'hand'}
-          played={view.played} onCut={() => {}} live />
+        <TableLayout table={<GameTable view={view} phase={phase === 'trick' ? 'collect' : 'hand'}
+          played={view.played} onCut={() => {}} live />}>
+          {summary}
+          {phase === 'handoff' && <>
+            <Body gold>{t('handoff')} {actor}</Body>
+            <GoldButton label={t('revealHand')} onPress={() => submit({ type: 'reveal' })} />
+          </>}
+          {phase === 'play' && <>
+            <Body gold>{t('turn')} · {actor}</Body>
+            {legal.length < view.hand.length && <Body>{t('followSuit')}</Body>}
+            <OfflineHand key={revision} hand={view.hand} legal={legal}
+              onPlay={(card) => submit({ type: 'play', card })} />
+          </>}
+          {lastTrick && <>
+            <Body gold>{t('trickWinner')} · {view.seats[lastTrick.winner].name} ({lastTrick.points})</Body>
+            <GoldButton label={t('next')} onPress={continueMatch} />
+          </>}
+        </TableLayout>
       )}
-      {phase === 'handoff' && <>
-        <Heading>{t('handoff')} {actor}</Heading>
-        <GoldButton label={t('revealHand')} onPress={() => submit({ type: 'reveal' })} />
-      </>}
-      {phase === 'play' && <>
-        <Body gold>{t('turn')} · {actor}</Body>
-        {legal.length < view.hand.length && <Body>{t('followSuit')}</Body>}
-        <OfflineHand key={revision} hand={view.hand} legal={legal}
-          onPlay={(card) => submit({ type: 'play', card })} />
-      </>}
-      {lastTrick && <>
-        <Body gold>{t('trickWinner')} · {view.seats[lastTrick.winner].name} ({lastTrick.points})</Body>
-        <GoldButton label={t('next')} onPress={continueMatch} />
-      </>}
     </Screen>
   );
 }
 
-function OfflineCut({ view, deckSize, onCut }: {
-  view: TableView; deckSize: number; onCut: (split: number) => void;
+function OfflineCut({ view, deckSize, onCut, children }: {
+  view: TableView; deckSize: number; onCut: (split: number) => void; children: ReactNode;
 }) {
   const t = useCopy();
   const [input, setInput] = useState(String(Math.floor(deckSize / 2)));
@@ -124,14 +148,14 @@ function OfflineCut({ view, deckSize, onCut }: {
   const cut = () => { if (valid) onCut(split); };
   const label = `${t('cutPosition')} (1–${deckSize - 1})`;
   return (
-    <>
-      <GameTable view={view} phase="cut" played={view.played} onCut={cut} live />
+    <TableLayout table={<GameTable view={view} phase="cut" played={view.played} onCut={cut} live />}>
+      {children}
       <Body gold>{t('cutter')} · {view.seats[view.cutterSeat].name}</Body>
       <Body>{label}</Body>
       <TextInput accessibilityLabel={label} keyboardType="number-pad" maxLength={2}
         value={input} onChangeText={setInput} style={styles.cutInput} />
       <GoldButton label={t('cut')} onPress={cut} disabled={!valid} />
-    </>
+    </TableLayout>
   );
 }
 
@@ -157,6 +181,8 @@ const previewTransitions: Partial<Record<PreviewPhase, readonly [PreviewPhase, n
 };
 
 function TablePreview({ view }: { view: TableView }) {
+  const { cityTable, onlineFormat } = useLocalSearchParams<{ cityTable?: string; onlineFormat?: string }>();
+  const table = getOnlineTable(cityTable);
   const [phase, setPhase] = useState<PreviewPhase>('cut');
   const t = useCopy();
   const labels = useScoreLabels(view);
@@ -169,36 +195,37 @@ function TablePreview({ view }: { view: TableView }) {
   }, [phase]);
   const played = phase === 'collect' ? collectedPreview(view) : view.played;
   return (
-    <Screen title="table">
-      <Body center>{t('preview')}</Body>
-      {view.floor > 5 && <Body center gold>{t('overtimeBody')}</Body>}
-      <FloorIndicator view={view} />
-      <Scoreboard labels={labels} scores={view.scores} />
-      <GameTable view={view} phase={phase} played={played} onCut={() => setPhase('splitting')} />
-      {phase === 'cut' && <>
-        <Body>{t('cutter')} · {view.seats[view.cutterSeat].name}</Body>
-        <GoldButton label={t('cut')} onPress={() => setPhase('splitting')} />
-      </>}
-      {phase === 'splitting' && <LoadingIndicator label={t('cutting')} />}
-      {phase === 'deal' && <>
-        <LoadingIndicator label={t('dealing')} />
-        <Body>{t('recipient')} · {view.seats[view.firstRecipient].name}</Body>
-      </>}
-      {phase === 'hand' && <>
-        <Body gold>{t('turn')} · {view.seats[view.turnSeat].name}</Body>
-        <CardHand cards={view.hand} />
-        <BurgundyButton label={t('showTrick')} onPress={() => setPhase('collect')} />
-      </>}
-      {phase === 'collect' && <LoadingIndicator label={t('collect')} />}
-      {phase === 'collected' && <GoldButton label={t(view.floor > 5 ? 'floorResults' : 'sampleFloorResults')} onPress={() => router.push({
-        pathname: '/floor-results', params: { overtime: view.floor > 5 ? '1' : '0' },
-      })} />}
+    <Screen title="table" wide>
+      <TableLayout table={<GameTable view={view} phase={phase} played={played} onCut={() => setPhase('splitting')} />}>
+        <Body center>{table ? `${table.city} ${table.title} · ${t('preview')}` : t('preview')}</Body>
+        {view.floor > 5 && <Body center gold>{t('overtimeBody')}</Body>}
+        <FloorIndicator view={view} />
+        <Scoreboard labels={labels} scores={view.scores} />
+        {phase === 'cut' && <>
+          <Body>{t('cutter')} · {view.seats[view.cutterSeat].name}</Body>
+          <GoldButton label={t('cut')} onPress={() => setPhase('splitting')} />
+        </>}
+        {phase === 'splitting' && <LoadingIndicator label={t('cutting')} />}
+        {phase === 'deal' && <>
+          <LoadingIndicator label={t('dealing')} />
+          <Body>{t('recipient')} · {view.seats[view.firstRecipient].name}</Body>
+        </>}
+        {phase === 'hand' && <>
+          <Body gold>{t('turn')} · {view.seats[view.turnSeat].name}</Body>
+          <CardHand cards={view.hand} />
+          <BurgundyButton label={t('showTrick')} onPress={() => setPhase('collect')} />
+        </>}
+        {phase === 'collect' && <LoadingIndicator label={t('collect')} />}
+        {phase === 'collected' && <GoldButton label={t(view.floor > 5 ? 'floorResults' : 'sampleFloorResults')} onPress={() => router.push({
+          pathname: '/floor-results', params: { overtime: view.floor > 5 ? '1' : '0', cityTable, onlineFormat },
+        })} />}
+      </TableLayout>
     </Screen>
   );
 }
 
 export function FloorResultsScreen() {
-  const { view, extra } = useDemoView();
+  const { view, extra, cityTable, onlineFormat } = useDemoView();
   const t = useCopy();
   const labels = useScoreLabels(view);
   const tie = view.format === 'teams' && !extra;
@@ -210,15 +237,15 @@ export function FloorResultsScreen() {
       <Scoreboard labels={labels} scores={demoResults(view.format, extra)} />
       {tie && <Body center gold>{t('overtimeBody')}</Body>}
       <GoldButton label={t(tie ? 'overtime' : 'matchResults')} onPress={() => {
-        if (tie) router.push({ pathname: '/table', params: { overtime: '1' } });
-        else router.push({ pathname: '/match-results', params: { overtime: extra ? '1' : '0' } });
+        if (tie) router.push({ pathname: '/table', params: { overtime: '1', cityTable, onlineFormat } });
+        else router.push({ pathname: '/match-results', params: { overtime: extra ? '1' : '0', cityTable, onlineFormat } });
       }} />
     </Screen>
   );
 }
 
 export function MatchResultsScreen() {
-  const { view } = useDemoView();
+  const { view, cityTable, onlineFormat } = useDemoView();
   const t = useCopy();
   const labels = useScoreLabels(view);
   const rows = demoResults(view.format, view.format === 'teams').map((score, index) => ({
@@ -233,12 +260,17 @@ export function MatchResultsScreen() {
       {rows.map(({ name, avatar, score }, index) => (
         <LeaderboardRow key={index} rank={index + 1} name={name} avatar={avatar} score={String(score)} />
       ))}
-      <GoldButton label={t('replay')} onPress={() => router.dismissTo('/config')} />
+      <GoldButton label={t('replay')} onPress={() => router.dismissTo({
+        pathname: '/config', params: { cityTable, onlineFormat },
+      })} />
       <BurgundyButton label={t('home')} onPress={() => router.dismissTo('/home')} />
     </Screen>
   );
 }
 const styles = StyleSheet.create({
+  tableLayout: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  tableSurface: { flexGrow: 3, flexBasis: 380, minWidth: 0, maxWidth: '100%' },
+  tableControls: { flexGrow: 1, flexBasis: 190, minWidth: 0, maxWidth: '100%', gap: spacing.xs },
   emblem: { alignItems: 'center', gap: spacing.sm },
   cutInput: { color: colors.ivory, borderColor: colors.goldBorder, borderWidth: 1,
     borderRadius: 8, padding: spacing.sm, minHeight: 44 },

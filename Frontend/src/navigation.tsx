@@ -1,9 +1,10 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Redirect, router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { demoBalance, demoExperience, samplePlayers } from './demo';
+import { canEnterOnlineTable, getOnlineTable, onlineFormats } from './online-table-catalog';
 import { useCopy, useSession, type GameMode } from './state';
 import { colors, gradients, motion, sizes, spacing } from './theme';
 import {
@@ -29,22 +30,35 @@ export function SplashScreen() {
 }
 
 const intro = ['onboarding1', 'onboarding2', 'onboarding3'] as const;
+const tipInterval = 4500;
+const tipFadeIn = FadeIn.duration(motion.reveal).reduceMotion(ReduceMotion.System);
+const tipFadeOut = FadeOut.duration(motion.reveal).reduceMotion(ReduceMotion.System);
+
 export function WelcomeScreen() {
   const [step, setStep] = useState(0);
   const t = useCopy();
+  useFocusEffect(useCallback(() => {
+    const timer = setInterval(() => setStep((current) => (current + 1) % intro.length), tipInterval);
+    return () => clearInterval(timer);
+  }, []));
+
   return (
-    <Screen centered>
+    <Screen centered goldFrame>
       <KatiLogo />
       <Body center>{t('welcome')}</Body>
       <Heading>KATI V</Heading>
-      <Body center>{t(intro[step])}</Body>
+      <View style={styles.tipArea}>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.tipSizer}>
+          <Body center>{t(intro[step])}</Body>
+        </View>
+        <Animated.View key={intro[step]} entering={tipFadeIn} exiting={tipFadeOut} style={styles.tip}>
+          <Body center>{t(intro[step])}</Body>
+        </Animated.View>
+      </View>
       <View style={styles.dots} accessible accessibilityLabel={`${step + 1} / ${intro.length}`}>
         {intro.map((key, index) => <View key={key} style={[styles.dot, index === step && styles.litDot]} />)}
       </View>
-      <BurgundyButton label={t('next')} onPress={() => {
-        if (step === intro.length - 1) router.push('/auth');
-        else setStep(step + 1);
-      }} />
+      <BurgundyButton label={t('next')} onPress={() => router.push('/auth')} />
     </Screen>
   );
 }
@@ -55,6 +69,12 @@ export function AuthScreen() {
   const name = useSession((state) => state.name);
   const update = useSession((state) => state.update);
   const [draft, setDraft] = useState(name);
+  const [registrationName, setRegistrationName] = useState('');
+  const enterDemo = (playerName: string) => {
+    update({ name: playerName.trim() || draft.trim() || name });
+    setPanel(null);
+    router.replace('/home');
+  };
   return (
     <Screen title="auth" centered>
       <KatiLogo small />
@@ -62,14 +82,17 @@ export function AuthScreen() {
       <Field value={draft} onChangeText={setDraft} placeholder={t('name')} accessibilityLabel={t('name')}
         autoCapitalize="words" maxLength={20} />
       <GoldButton label={t('signIn')} onPress={() => setPanel('signIn')} />
-      <BurgundyButton label={t('register')} onPress={() => setPanel('register')} />
-      <MenuRow label={t('guest')} icon="account-outline" onPress={() => {
-        update({ name: draft.trim() || name });
-        router.replace('/home');
+      <BurgundyButton label={t('register')} onPress={() => {
+        setRegistrationName('');
+        setPanel('register');
       }} />
-      {panel && <GameModal title={t(panel)} onClose={() => setPanel(null)}>
+      <MenuRow label={t('guest')} icon="account-outline" onPress={() => enterDemo(draft)} />
+      {panel && <GameModal title={t(panel)} onClose={() => setPanel(null)} primaryAction={{
+        label: t('next'), onPress: () => enterDemo(panel === 'register' ? registrationName : draft),
+      }}>
         <Body>{t('sampleCredentials')} {t('service')}</Body>
-        {panel === 'register' && <Field placeholder={t('name')} accessibilityLabel={t('name')} maxLength={20} />}
+        {panel === 'register' && <Field value={registrationName} onChangeText={setRegistrationName}
+          placeholder={t('name')} accessibilityLabel={t('name')} autoCapitalize="words" maxLength={20} />}
         <Field placeholder={t('email')} accessibilityLabel={t('email')} keyboardType="email-address"
           autoComplete="off" autoCapitalize="none" />
         <Field placeholder={t('password')} accessibilityLabel={t('password')} secureTextEntry autoComplete="off" />
@@ -112,7 +135,7 @@ export function ProfileScreen() {
 
 const homeTiles = [
   ['play', 'cards-playing-outline', '/modes', ['#612821', '#321212']],
-  ['online', 'earth', '/config', ['#254f2c', '#112c1b']],
+  ['online', 'earth', '/online-tables', ['#254f2c', '#112c1b']],
   ['friends', 'account-group-outline', '/friends', ['#174957', '#0e2835']],
   ['ai', 'robot-outline', '/config', ['#58302a', '#2c1726']],
   ['tournaments', 'trophy-outline', '/tournaments', ['#544021', '#2c2514']],
@@ -157,7 +180,7 @@ export function ModeScreen() {
   return (
     <Screen title="modes" centered>
       {modes.map(([mode, icon]) => <MenuRow key={mode} label={t(mode)} icon={icon}
-        onPress={() => { update({ mode }); router.push('/config'); }} />)}
+        onPress={() => { update({ mode }); router.push(mode === 'online' ? '/online-tables' : '/config'); }} />)}
     </Screen>
   );
 }
@@ -166,20 +189,36 @@ const formats = ['three', 'four', 'teams'] as const;
 export function ConfigurationScreen() {
   const t = useCopy();
   const { format, mode, update } = useSession();
+  const { cityTable, onlineFormat } = useLocalSearchParams<{ cityTable?: string; onlineFormat?: string }>();
+  const [tableFormat, setTableFormat] = useState<(typeof onlineFormats)[number]>(onlineFormat === 'teams' ? 'teams' : 'four');
+  const selectedTable = mode === 'online' ? getOnlineTable(cityTable) : undefined;
+  if (mode === 'online' && (!selectedTable || !canEnterOnlineTable(selectedTable.fee))) {
+    return <Redirect href="/online-tables" />;
+  }
+  const availableFormats = selectedTable ? onlineFormats : formats;
+  const selectedFormat = selectedTable ? tableFormat : format;
   return (
     <Screen title="config" centered>
-      <Heading>{t(mode)}</Heading>
+      <Heading>{selectedTable ? `${selectedTable.city} ${selectedTable.title}` : t(mode)}</Heading>
+      {selectedTable && <Body center>{t('onlineFourSeats')}</Body>}
       <Panel><View style={styles.group}>
         <Body gold>{t('format')}</Body>
-        {formats.map((option) => {
-          const Choice = format === option ? GoldButton : BurgundyButton;
-          return <Choice key={option} label={t(option)} selected={format === option}
-            onPress={() => update({ format: option })} />;
+        {availableFormats.map((option) => {
+          const Choice = selectedFormat === option ? GoldButton : BurgundyButton;
+          const label = selectedTable ? t(option === 'teams' ? 'onlineTeams' : 'onlineSingles') : t(option);
+          return <Choice key={option} label={label} selected={selectedFormat === option}
+            onPress={() => {
+              if (selectedTable && option !== 'three') setTableFormat(option);
+              else update({ format: option });
+            }} />;
         })}
       </View></Panel>
       {mode !== 'offline' && <Body center>{t('preview')} · {t('service')}</Body>}
       <GoldButton label={t(mode === 'offline' ? 'startOffline' : 'start')} onPress={() => {
         if (mode === 'offline') router.push({ pathname: '/table', params: { offline: '1' } });
+        else if (selectedTable) {
+          router.push({ pathname: '/table', params: { cityTable: selectedTable.id, onlineFormat: tableFormat } });
+        }
         else router.push('/table');
       }} />
     </Screen>
@@ -199,6 +238,9 @@ export function go(path: Href) {
 const styles = StyleSheet.create({
   group: { gap: spacing.md },
   center: { alignItems: 'center', gap: spacing.sm },
+  tipArea: { minHeight: 44, justifyContent: 'center' },
+  tipSizer: { opacity: 0 },
+  tip: { ...StyleSheet.absoluteFillObject, justifyContent: 'center' },
   dots: { flexDirection: 'row', alignSelf: 'center', gap: spacing.sm },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.line },
   litDot: { backgroundColor: colors.gold },

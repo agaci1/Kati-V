@@ -67,7 +67,7 @@ export function PlayerSeat({ player, active, team }: { player: PublicSeat; activ
     <View style={styles.seat} accessible accessibilityLabel={
       [active && t('turn'), player.name, team, `${player.remaining} ${t('cards')}`].filter(Boolean).join(', ')
     }>
-      <PlayerAvatar variant={player.avatar} size={46} active={active} />
+      <PlayerAvatar variant={player.avatar} size={34} active={active} />
       <Text style={[styles.seatName, active && styles.activeSeat]} numberOfLines={1}>{player.name}</Text>
       {team && <Text style={styles.team}>{team}</Text>}
       <View style={styles.cardsCount}><CardBack small /><Body>{player.remaining}</Body></View>
@@ -182,12 +182,12 @@ const styles = StyleSheet.create({
   summary: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.xs },
   scores: { flexDirection: 'row', gap: spacing.xs },
   score: { flex: 1 },
-  felt: { alignItems: 'center', justifyContent: 'space-evenly', minHeight: 280, paddingVertical: spacing.sm, borderRadius: 74, borderWidth: 3, borderColor: colors.goldBorder, overflow: 'hidden' },
-  tableRow: { width: '100%', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
-  centerTable: { flex: 1, minHeight: 94, alignItems: 'center', justifyContent: 'center' },
+  felt: { alignItems: 'center', justifyContent: 'space-evenly', minHeight: 250, paddingVertical: spacing.sm, borderRadius: 34, borderWidth: 6, borderColor: colors.goldBorder, overflow: 'hidden' },
+  tableRow: { width: '100%', flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xs },
+  centerTable: { flex: 1, minHeight: 72, alignItems: 'center', justifyContent: 'center' },
   played: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, justifyContent: 'center' },
   split: { flexDirection: 'row', gap: spacing.sm },
-  feltRim: { ...StyleSheet.absoluteFillObject, margin: 5, borderRadius: 66, borderWidth: 1, borderColor: '#b98b525e' },
+  feltRim: { ...StyleSheet.absoluteFillObject, margin: 4, borderRadius: 24, borderWidth: 1, borderColor: colors.gold },
   dealOrigin: { position: 'absolute', top: '50%', left: '50%' },
   flyingCard: { position: 'absolute', top: -11, left: -8 },
 });

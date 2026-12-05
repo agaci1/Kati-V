@@ -31,11 +31,18 @@ export function Texture({ id }: { id: string }) {
   );
 }
 
-export function GameBackground({ children }: { children: ReactNode }) {
+export function GameBackground({ children, goldFrame = false }: { children: ReactNode; goldFrame?: boolean }) {
   return (
     <LinearGradient colors={gradients.background} style={styles.fill}>
       <Texture id="background-weave" />
-      <SafeAreaView style={styles.fill}>{children}</SafeAreaView>
+      <SafeAreaView style={styles.fill}>
+        <View style={styles.fill}>
+          {goldFrame && <View pointerEvents="none" style={styles.goldFrame}>
+            <View style={styles.goldFrameInner} />
+          </View>}
+          {children}
+        </View>
+      </SafeAreaView>
     </LinearGradient>
   );
 }
@@ -114,15 +121,15 @@ export function BottomNavigation({ current }: { current: CopyKey }) {
   );
 }
 
-export function Screen({ title, children, tabs, centered = false }: {
-  title?: CopyKey; children: ReactNode; tabs?: CopyKey; centered?: boolean;
+export function Screen({ title, children, tabs, centered = false, goldFrame = false, wide = false }: {
+  title?: CopyKey; children: ReactNode; tabs?: CopyKey; centered?: boolean; goldFrame?: boolean; wide?: boolean;
 }) {
   const t = useCopy();
   return (
-    <GameBackground>
+    <GameBackground goldFrame={goldFrame}>
       {title && <ScreenHeader title={t(title)} />}
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
-        <View style={[styles.content, centered && styles.centeredContent]}>{children}</View>
+        <View style={[styles.content, centered && styles.centeredContent, wide && styles.wideContent]}>{children}</View>
       </ScrollView>
       {tabs && <BottomNavigation current={tabs} />}
     </GameBackground>
@@ -213,7 +220,10 @@ export function ShopItemCard({ label, icon, onPress }: { label: string; icon: Ic
   return <MenuRow label={label} icon={icon} onPress={onPress} />;
 }
 
-export function GameModal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+export function GameModal({ title, children, onClose, primaryAction }: {
+  title: string; children: ReactNode; onClose: () => void;
+  primaryAction?: { label: string; onPress: () => void };
+}) {
   const t = useCopy();
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
@@ -221,7 +231,10 @@ export function GameModal({ title, children, onClose }: { title: string; childre
         <View accessibilityViewIsModal style={styles.modal}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.modalContent}>
             <Heading>{title}</Heading>{children}
-            <GoldButton label={t('close')} onPress={onClose} />
+            {primaryAction ? <>
+              <GoldButton {...primaryAction} />
+              <BurgundyButton label={t('close')} onPress={onClose} />
+            </> : <GoldButton label={t('close')} onPress={onClose} />}
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
@@ -241,9 +254,15 @@ export function ErrorState({ message }: { message: string }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  goldFrame: {
+    position: 'absolute', top: 4, right: 4, bottom: 4, left: 4,
+    borderRadius: 22, borderWidth: 1, borderColor: colors.gold, padding: 3,
+  },
+  goldFrameInner: { flex: 1, borderRadius: 18, borderWidth: 1, borderColor: colors.goldBorder },
   scroll: { flexGrow: 1, alignItems: 'center', paddingHorizontal: spacing.md },
   content: { width: '100%', maxWidth: sizes.content, flexGrow: 1, gap: spacing.md, paddingVertical: spacing.md },
   centeredContent: { justifyContent: 'center' },
+  wideContent: { maxWidth: 1120, paddingVertical: spacing.xs },
   logo: { width: '100%', maxWidth: 340, aspectRatio: 1, alignSelf: 'center', borderRadius: 20 },
   smallLogo: { maxWidth: 164 },
   heading: { color: colors.ivory, fontFamily: serif, fontWeight: '700', fontSize: 28, textAlign: 'center' },
