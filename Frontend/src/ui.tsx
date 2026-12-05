@@ -1,9 +1,9 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
-import { useEffect, type ComponentProps, type ReactNode } from 'react';
+import { Children, useEffect, type ComponentProps, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
   type TextInputProps,
 } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -48,10 +48,11 @@ export function GameBackground({ children, goldFrame = false }: { children: Reac
 }
 
 export function KatiLogo({ small = false }: { small?: boolean }) {
+  const landscape = useLandscapeLayout();
   return (
     <Image
       source={require('../assets/crest.png')}
-      style={[styles.logo, small && styles.smallLogo]}
+      style={[styles.logo, small && styles.smallLogo, landscape && styles.landscapeLogo]}
       resizeMode="contain"
       accessibilityLabel="KATI V"
     />
@@ -87,15 +88,15 @@ export function BurgundyButton(props: Omit<ComponentProps<typeof Button>, 'secon
   return <Button {...props} secondary />;
 }
 
-export function ScreenHeader({ title }: { title: string }) {
+export function ScreenHeader({ title, compact = false }: { title: string; compact?: boolean }) {
   const t = useCopy();
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, compact && styles.compactHeader]}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('back')} style={styles.iconTouch}
         onPress={() => router.canGoBack() ? router.back() : router.replace('/home')}>
         <Icon name="chevron-left" />
       </Pressable>
-      <View style={styles.fill}><Heading>{title}</Heading></View>
+      <Text accessibilityRole="header" style={[styles.heading, styles.fill, compact && styles.compactHeading]}>{title}</Text>
       <View style={styles.iconTouch} />
     </View>
   );
@@ -105,13 +106,13 @@ const tabItems = [
   ['home', 'home-variant-outline'], ['wallet', 'wallet-outline'],
   ['leaderboard', 'podium'], ['profile', 'account-circle-outline'],
 ] as const;
-export function BottomNavigation({ current }: { current: CopyKey }) {
+export function BottomNavigation({ current, compact = false }: { current: CopyKey; compact?: boolean }) {
   const t = useCopy();
   return (
     <View style={styles.tabs}>
       {tabItems.map(([key, icon]) => (
         <Pressable key={key} accessibilityRole="tab" accessibilityLabel={t(key)}
-          accessibilityState={{ selected: current === key }} style={[styles.tab, current === key && styles.activeTab]}
+          accessibilityState={{ selected: current === key }} style={[styles.tab, compact && styles.compactTab, current === key && styles.activeTab]}
           onPress={() => { if (current !== key) router.navigate(`/${key}` as Href); }}>
           <Icon name={icon} size={22} />
           <Text style={styles.tabText} numberOfLines={1}>{t(key)}</Text>
@@ -125,15 +126,36 @@ export function Screen({ title, children, tabs, centered = false, goldFrame = fa
   title?: CopyKey; children: ReactNode; tabs?: CopyKey; centered?: boolean; goldFrame?: boolean; wide?: boolean;
 }) {
   const t = useCopy();
+  const landscape = useLandscapeLayout();
   return (
     <GameBackground goldFrame={goldFrame}>
-      {title && <ScreenHeader title={t(title)} />}
+      {title && <ScreenHeader title={t(title)} compact={landscape} />}
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
-        <View style={[styles.content, centered && styles.centeredContent, wide && styles.wideContent]}>{children}</View>
+        <View style={[styles.content, centered && styles.centeredContent, wide && styles.wideContent, landscape && styles.landscapeContent]}>{children}</View>
       </ScrollView>
-      {tabs && <BottomNavigation current={tabs} />}
+      {tabs && <BottomNavigation current={tabs} compact={landscape} />}
     </GameBackground>
   );
+}
+
+export function useLandscapeLayout() {
+  const { width, height } = useWindowDimensions();
+  return width > height && width >= 640;
+}
+
+export function LayoutColumns({ children, count = 2 }: { children: ReactNode; count?: number }) {
+  const landscape = useLandscapeLayout();
+  const items = Children.toArray(children);
+  if (!landscape) return <View style={styles.layoutGroup}>{items}</View>;
+  return <View style={styles.layoutGroup}>
+    {Array.from({ length: Math.ceil(items.length / count) }, (_, row) => (
+      <View key={row} style={styles.layoutRow}>
+        {items.slice(row * count, (row + 1) * count).map((item, index) => (
+          <View key={index} style={styles.layoutCell}>{item}</View>
+        ))}
+      </View>
+    ))}
+  </View>;
 }
 
 export function Panel({ children }: { children: ReactNode }) {
@@ -263,8 +285,16 @@ const styles = StyleSheet.create({
   content: { width: '100%', maxWidth: sizes.content, flexGrow: 1, gap: spacing.md, paddingVertical: spacing.md },
   centeredContent: { justifyContent: 'center' },
   wideContent: { maxWidth: 1120, paddingVertical: spacing.xs },
+  landscapeContent: { maxWidth: 1120, paddingVertical: spacing.xs, gap: spacing.sm },
+  layoutGroup: { gap: spacing.xs },
+  layoutRow: { flexDirection: 'row', gap: spacing.sm },
+  layoutCell: { flex: 1, minWidth: 0 },
+  compactHeader: { paddingTop: 0 },
+  compactHeading: { fontSize: 23 },
+  compactTab: { minHeight: 48, flexDirection: 'row', justifyContent: 'center', gap: spacing.xs },
   logo: { width: '100%', maxWidth: 340, aspectRatio: 1, alignSelf: 'center', borderRadius: 20 },
   smallLogo: { maxWidth: 164 },
+  landscapeLogo: { maxWidth: 156 },
   heading: { color: colors.ivory, fontFamily: serif, fontWeight: '700', fontSize: 28, textAlign: 'center' },
   body: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   center: { textAlign: 'center' },

@@ -1,14 +1,17 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ImageBackground, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { demoBalance } from '../src/demo';
 import { canEnterOnlineTable, onlineTables } from '../src/online-table-catalog';
 import { useCopy, useSession } from '../src/state';
-import { Body, GameModal, Icon, Screen, VeagleBalance } from '../src/ui';
+import { Body, GameModal, Icon, Screen, useLandscapeLayout, VeagleBalance } from '../src/ui';
 
 export default function OnlineTablesScreen() {
   const t = useCopy();
+  const landscape = useLandscapeLayout();
+  const { fontScale } = useWindowDimensions();
+  const singleRow = landscape && fontScale <= 1.2;
   const update = useSession((state) => state.update);
   const [blockedFee, setBlockedFee] = useState<number>();
 
@@ -18,7 +21,7 @@ export default function OnlineTablesScreen() {
         <Body>{t('exampleTableFees')}</Body>
         <VeagleBalance amount={demoBalance} />
       </View>
-      <View style={styles.grid}>
+      <View style={[styles.grid, singleRow && styles.landscapeGrid]}>
         {onlineTables.map(({ id, city, title, detail, fee, accent, image }) => {
           const affordable = canEnterOnlineTable(fee);
           const feeLabel = `${t('entryFee')} ${fee} VE`;
@@ -35,23 +38,23 @@ export default function OnlineTablesScreen() {
                 update({ mode: 'online' });
                 router.push({ pathname: '/config', params: { cityTable: id } });
               }}
-              style={({ pressed }) => [styles.card, { borderColor: accent }, pressed && styles.pressed]}>
-              <ImageBackground source={image} style={styles.art}>
+              style={({ pressed }) => [styles.card, singleRow && styles.landscapeCard, { borderColor: accent }, pressed && styles.pressed]}>
+              <ImageBackground source={image} style={[styles.art, landscape && styles.landscapeArt]}>
                 <LinearGradient colors={['#100a13d9', '#100a1329', '#100a13f5']}
-                  locations={[0, 0.48, 1]} style={styles.overlay}>
+                  locations={[0, 0.48, 1]} style={[styles.overlay, landscape && styles.landscapePadding]}>
                   <View>
                     <Text style={styles.city}>{city}</Text>
-                    <Text style={[styles.title, { color: accent }]}>{title}</Text>
+                    <Text style={[styles.title, landscape && styles.landscapeTitle, { color: accent }]}>{title}</Text>
                   </View>
                   <Text style={styles.detail}>{t(detail)}</Text>
                 </LinearGradient>
               </ImageBackground>
-              <View style={styles.stats}>
+              <View style={[styles.stats, landscape && styles.landscapePadding]}>
                 <View style={styles.statLabels}>
                   <Text style={[styles.fee, { color: accent }]}>{feeLabel}</Text>
                   <Text style={styles.active}>{activeLabel}</Text>
                 </View>
-                <Icon name={affordable ? 'chevron-right' : 'lock-outline'} size={22} />
+                <Icon name={affordable ? 'chevron-right' : 'lock-outline'} size={landscape ? 14 : 22} />
               </View>
             </Pressable>
           );
@@ -73,6 +76,11 @@ const styles = StyleSheet.create({
     flexBasis: '30%', flexGrow: 1, minWidth: 215, maxWidth: '100%',
     borderWidth: 1, borderRadius: 14, overflow: 'hidden', backgroundColor: '#16101a',
   },
+  landscapeGrid: { flexWrap: 'nowrap', gap: 6 },
+  landscapeCard: { flexBasis: 0, minWidth: 0 },
+  landscapeArt: { aspectRatio: undefined, minHeight: 148 },
+  landscapePadding: { padding: 7 },
+  landscapeTitle: { fontSize: 20 },
   pressed: { opacity: 0.8 },
   art: { minHeight: 146, aspectRatio: 1.9, width: '100%' },
   overlay: { flex: 1, justifyContent: 'space-between', padding: 12 },

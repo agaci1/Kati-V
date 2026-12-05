@@ -9,7 +9,7 @@ import { useCopy, useSession, type GameMode } from './state';
 import { colors, gradients, motion, sizes, spacing } from './theme';
 import {
   Body, BurgundyButton, Field, GameModal, GoldButton, Heading, Icon, type IconName,
-  KatiLogo, LoadingIndicator, MenuRow, Panel, PlayerAvatar, ProgressBar, Screen, VeagleBalance,
+  KatiLogo, LayoutColumns, LoadingIndicator, MenuRow, Panel, PlayerAvatar, ProgressBar, Screen, useLandscapeLayout, VeagleBalance,
 } from './ui';
 
 export function SplashScreen() {
@@ -44,21 +44,25 @@ export function WelcomeScreen() {
 
   return (
     <Screen centered goldFrame>
-      <KatiLogo />
-      <Body center>{t('welcome')}</Body>
-      <Heading>KATI V</Heading>
-      <View style={styles.tipArea}>
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.tipSizer}>
-          <Body center>{t(intro[step])}</Body>
+      <LayoutColumns>
+        <KatiLogo />
+        <View style={styles.group}>
+          <Body center>{t('welcome')}</Body>
+          <Heading>KATI V</Heading>
+          <View style={styles.tipArea}>
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.tipSizer}>
+              <Body center>{t(intro[step])}</Body>
+            </View>
+            <Animated.View key={intro[step]} entering={tipFadeIn} exiting={tipFadeOut} style={styles.tip}>
+              <Body center>{t(intro[step])}</Body>
+            </Animated.View>
         </View>
-        <Animated.View key={intro[step]} entering={tipFadeIn} exiting={tipFadeOut} style={styles.tip}>
-          <Body center>{t(intro[step])}</Body>
-        </Animated.View>
-      </View>
-      <View style={styles.dots} accessible accessibilityLabel={`${step + 1} / ${intro.length}`}>
-        {intro.map((key, index) => <View key={key} style={[styles.dot, index === step && styles.litDot]} />)}
-      </View>
-      <BurgundyButton label={t('next')} onPress={() => router.push('/auth')} />
+        <View style={styles.dots} accessible accessibilityLabel={`${step + 1} / ${intro.length}`}>
+          {intro.map((key, index) => <View key={key} style={[styles.dot, index === step && styles.litDot]} />)}
+        </View>
+        <BurgundyButton label={t('next')} onPress={() => router.push('/auth')} />
+        </View>
+      </LayoutColumns>
     </Screen>
   );
 }
@@ -77,16 +81,20 @@ export function AuthScreen() {
   };
   return (
     <Screen title="auth" centered>
-      <KatiLogo small />
-      <Body center>{t('authDemo')}</Body>
-      <Field value={draft} onChangeText={setDraft} placeholder={t('name')} accessibilityLabel={t('name')}
-        autoCapitalize="words" maxLength={20} />
-      <GoldButton label={t('signIn')} onPress={() => setPanel('signIn')} />
-      <BurgundyButton label={t('register')} onPress={() => {
-        setRegistrationName('');
-        setPanel('register');
-      }} />
-      <MenuRow label={t('guest')} icon="account-outline" onPress={() => enterDemo(draft)} />
+      <LayoutColumns>
+        <KatiLogo small />
+        <View style={styles.group}>
+          <Body center>{t('authDemo')}</Body>
+          <Field value={draft} onChangeText={setDraft} placeholder={t('name')} accessibilityLabel={t('name')}
+            autoCapitalize="words" maxLength={20} />
+          <GoldButton label={t('signIn')} onPress={() => setPanel('signIn')} />
+          <BurgundyButton label={t('register')} onPress={() => {
+            setRegistrationName('');
+            setPanel('register');
+          }} />
+          <MenuRow label={t('guest')} icon="account-outline" onPress={() => enterDemo(draft)} />
+        </View>
+      </LayoutColumns>
       {panel && <GameModal title={t(panel)} onClose={() => setPanel(null)} primaryAction={{
         label: t('next'), onPress: () => enterDemo(panel === 'register' ? registrationName : draft),
       }}>
@@ -108,15 +116,21 @@ export function ProfileScreen() {
   const [panel, setPanel] = useState<'avatar' | 'cardsTables' | null>(null);
   return (
     <Screen title="profile" tabs="profile">
-      <View style={styles.center}><PlayerAvatar variant={avatar} size={94} /><Heading>{name}</Heading></View>
-      <MenuRow label={`${t('level')} ${demoExperience.level}`} detail={t('preview')} icon="shield-star"
-        onPress={() => router.push('/progression')} />
-      <Field value={draft} onChangeText={setDraft} placeholder={t('name')} accessibilityLabel={t('name')} maxLength={20} />
-      <GoldButton label={t('save')} disabled={!draft.trim() || draft.trim() === name}
-        onPress={() => update({ name: draft.trim() })} />
-      <MenuRow label={t('avatar')} icon="account-edit-outline" onPress={() => setPanel('avatar')} />
-      <MenuRow label={t('cardsTables')} icon="cards-outline" onPress={() => setPanel('cardsTables')} />
-      <MenuRow label={t('settings')} icon="cog-outline" onPress={() => router.push('/settings')} />
+      <LayoutColumns>
+        <View style={styles.group}>
+          <View style={styles.center}><PlayerAvatar variant={avatar} size={94} /><Heading>{name}</Heading></View>
+          <MenuRow label={`${t('level')} ${demoExperience.level}`} detail={t('preview')} icon="shield-star"
+            onPress={() => router.push('/progression')} />
+        </View>
+        <View style={styles.group}>
+          <Field value={draft} onChangeText={setDraft} placeholder={t('name')} accessibilityLabel={t('name')} maxLength={20} />
+          <GoldButton label={t('save')} disabled={!draft.trim() || draft.trim() === name}
+            onPress={() => update({ name: draft.trim() })} />
+          <MenuRow label={t('avatar')} icon="account-edit-outline" onPress={() => setPanel('avatar')} />
+          <MenuRow label={t('cardsTables')} icon="cards-outline" onPress={() => setPanel('cardsTables')} />
+          <MenuRow label={t('settings')} icon="cog-outline" onPress={() => router.push('/settings')} />
+        </View>
+      </LayoutColumns>
       {panel && <GameModal title={t(panel)} onClose={() => setPanel(null)}>
         {panel === 'avatar' ? <View style={styles.avatarChoices}>
           {samplePlayers.map((player) => <Pressable key={player.id} accessibilityRole="button"
@@ -143,30 +157,34 @@ const homeTiles = [
 ] as const;
 export function HomeScreen() {
   const t = useCopy();
+  const landscape = useLandscapeLayout();
   const update = useSession((state) => state.update);
   return (
     <Screen tabs="home">
       <View style={styles.homeHeader}>
         <VeagleBalance amount={demoBalance} />
+        {landscape && <Heading>{t('home')}</Heading>}
         <Pressable accessibilityRole="button" accessibilityLabel={t('settings')} style={styles.iconButton}
           onPress={() => router.push('/settings')}><Icon name="cog-outline" /></Pressable>
       </View>
-      <Heading>{t('home')}</Heading>
+      {!landscape && <Heading>{t('home')}</Heading>}
       <View style={styles.grid}>
         {homeTiles.map(([key, icon, path, gradient]) => (
-          <Pressable key={key} accessibilityRole="button" style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+          <Pressable key={key} accessibilityRole="button" style={({ pressed }) => [styles.tile, landscape && styles.landscapeTile, pressed && styles.pressed]}
             onPress={() => {
               if (key === 'online' || key === 'ai') update({ mode: key });
               router.push(path);
             }}>
-            <LinearGradient colors={gradient} style={styles.tileInner}>
+            <LinearGradient colors={gradient} style={[styles.tileInner, landscape && styles.landscapeTileInner]}>
               <Icon name={icon} size={32} /><Text style={styles.tileLabel}>{t(key)}</Text>
             </LinearGradient>
           </Pressable>
         ))}
       </View>
-      <MenuRow label={t('progression')} icon="shield-star-outline" onPress={() => router.push('/progression')} />
-      <MenuRow label={t('help')} icon="book-open-page-variant-outline" onPress={() => router.push('/help')} />
+      <LayoutColumns>
+        <MenuRow label={t('progression')} icon="shield-star-outline" onPress={() => router.push('/progression')} />
+        <MenuRow label={t('help')} icon="book-open-page-variant-outline" onPress={() => router.push('/help')} />
+      </LayoutColumns>
     </Screen>
   );
 }
@@ -179,8 +197,10 @@ export function ModeScreen() {
   const update = useSession((state) => state.update);
   return (
     <Screen title="modes" centered>
-      {modes.map(([mode, icon]) => <MenuRow key={mode} label={t(mode)} icon={icon}
-        onPress={() => { update({ mode }); router.push(mode === 'online' ? '/online-tables' : '/config'); }} />)}
+      <LayoutColumns>
+        {modes.map(([mode, icon]) => <MenuRow key={mode} label={t(mode)} icon={icon}
+          onPress={() => { update({ mode }); router.push(mode === 'online' ? '/online-tables' : '/config'); }} />)}
+      </LayoutColumns>
     </Screen>
   );
 }
@@ -203,15 +223,17 @@ export function ConfigurationScreen() {
       {selectedTable && <Body center>{t('onlineFourSeats')}</Body>}
       <Panel><View style={styles.group}>
         <Body gold>{t('format')}</Body>
-        {availableFormats.map((option) => {
-          const Choice = selectedFormat === option ? GoldButton : BurgundyButton;
-          const label = selectedTable ? t(option === 'teams' ? 'onlineTeams' : 'onlineSingles') : t(option);
-          return <Choice key={option} label={label} selected={selectedFormat === option}
-            onPress={() => {
-              if (selectedTable && option !== 'three') setTableFormat(option);
-              else update({ format: option });
-            }} />;
-        })}
+        <LayoutColumns count={availableFormats.length}>
+          {availableFormats.map((option) => {
+            const Choice = selectedFormat === option ? GoldButton : BurgundyButton;
+            const label = selectedTable ? t(option === 'teams' ? 'onlineTeams' : 'onlineSingles') : t(option);
+            return <Choice key={option} label={label} selected={selectedFormat === option}
+              onPress={() => {
+                if (selectedTable && option !== 'three') setTableFormat(option);
+                else update({ format: option });
+              }} />;
+          })}
+        </LayoutColumns>
       </View></Panel>
       {mode !== 'offline' && <Body center>{t('preview')} · {t('service')}</Body>}
       <GoldButton label={t(mode === 'offline' ? 'startOffline' : 'start')} onPress={() => {
@@ -236,7 +258,7 @@ export function go(path: Href) {
 }
 
 const styles = StyleSheet.create({
-  group: { gap: spacing.md },
+  group: { gap: spacing.sm },
   center: { alignItems: 'center', gap: spacing.sm },
   tipArea: { minHeight: 44, justifyContent: 'center' },
   tipSizer: { opacity: 0 },
@@ -249,6 +271,8 @@ const styles = StyleSheet.create({
   iconButton: { minWidth: sizes.touch, minHeight: sizes.touch, justifyContent: 'center', alignItems: 'center', borderRadius: sizes.radius, borderWidth: 1, borderColor: colors.line, backgroundColor: gradients.panel[0] },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.sm },
   tile: { width: '48.5%', borderColor: colors.goldBorder, borderWidth: 1, borderRadius: sizes.radius, overflow: 'hidden' },
+  landscapeTile: { width: '32%' },
+  landscapeTileInner: { minHeight: 76 },
   tileInner: { minHeight: 108, alignItems: 'center', justifyContent: 'center', gap: spacing.xs, padding: spacing.sm },
   tileLabel: { color: colors.ivory, fontSize: 15, fontWeight: '700', textAlign: 'center' },
   pressed: { opacity: 0.72 },

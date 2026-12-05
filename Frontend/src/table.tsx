@@ -8,16 +8,16 @@ import Animated, {
 import type { Card, PublicSeat, TableView } from './match';
 import { useCopy } from './state';
 import { colors, goldShadow, gradients, motion, serif, spacing } from './theme';
-import { Body, Icon, Panel, PlayerAvatar, Texture } from './ui';
+import { Body, Icon, Panel, PlayerAvatar, Texture, useLandscapeLayout } from './ui';
 
-export function PlayingCard({ card, selected = false, disabled = false, onPress }: {
-  card: Card; selected?: boolean; disabled?: boolean; onPress?: () => void;
+export function PlayingCard({ card, selected = false, disabled = false, compact = false, onPress }: {
+  card: Card; selected?: boolean; disabled?: boolean; compact?: boolean; onPress?: () => void;
 }) {
   const red = card.suit === '♥' || card.suit === '♦';
   const face = (
-    <LinearGradient colors={['#fff5dd', '#e4c998']} style={[styles.card, selected && styles.selected]}>
+    <LinearGradient colors={['#fff5dd', '#e4c998']} style={[styles.card, compact && styles.compactCard, selected && styles.selected]}>
       <Text style={[styles.rank, red && styles.red]}>{card.rank}{card.suit}</Text>
-      <Text style={[styles.pip, red && styles.red]}>{card.suit}</Text>
+      <Text style={[styles.pip, compact && styles.compactPip, red && styles.red]}>{card.suit}</Text>
     </LinearGradient>
   );
   if (!onPress) return <View accessible accessibilityLabel={`${card.rank} ${card.suit}`}>{face}</View>;
@@ -41,24 +41,24 @@ export function CardHand({ cards, canPlay, onSelect }: {
   cards: readonly Card[]; canPlay?: (card: Card) => boolean; onSelect?: (card: Card | null) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.hand}>
-      {cards.map((card, index) => {
-        const key = card.rank + card.suit;
-        return (
-          <Animated.View key={key} layout={LinearTransition.duration(160)}
-            entering={FadeInDown.duration(motion.reveal).delay(index * 24).reduceMotion(ReduceMotion.System)}>
-            <PlayingCard card={card} selected={key === selected}
-              disabled={canPlay ? !canPlay(card) : false} onPress={() => {
-                const next = key === selected ? null : key;
-                setSelected(next);
-                onSelect?.(next ? card : null);
-              }} />
-          </Animated.View>
-        );
-      })}
-    </ScrollView>
-  );
+  const landscape = useLandscapeLayout();
+  const hand = cards.map((card, index) => {
+    const key = card.rank + card.suit;
+    return (
+      <Animated.View key={key} layout={LinearTransition.duration(160)}
+        entering={FadeInDown.duration(motion.reveal).delay(index * 24).reduceMotion(ReduceMotion.System)}>
+        <PlayingCard card={card} compact={landscape} selected={key === selected}
+          disabled={canPlay ? !canPlay(card) : false} onPress={() => {
+            const next = key === selected ? null : key;
+            setSelected(next);
+            onSelect?.(next ? card : null);
+          }} />
+      </Animated.View>
+    );
+  });
+  return landscape
+    ? <View style={styles.landscapeHand}>{hand}</View>
+    : <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.hand}>{hand}</ScrollView>;
 }
 
 export function PlayerSeat({ player, active, team }: { player: PublicSeat; active: boolean; team?: string }) {
@@ -166,6 +166,9 @@ export function GameTable({ view, phase, played, onCut, live = false }: {
 
 const styles = StyleSheet.create({
   card: { width: 49, height: 70, borderRadius: 6, borderWidth: 1, borderColor: '#a88146', padding: 3, ...goldShadow },
+  compactCard: { width: 36, height: 46, padding: 2 },
+  compactPip: { fontSize: 15 },
+  landscapeHand: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: spacing.xs, gap: 4 },
   unavailable: { opacity: 0.4 },
   selected: { transform: [{ translateY: -6 }], borderWidth: 2, borderColor: colors.gold },
   rank: { color: colors.ink, fontWeight: '800', fontSize: 13 },

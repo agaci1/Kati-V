@@ -8,7 +8,7 @@ import { useCopy, useSession } from './state';
 import { colors, motion, spacing } from './theme';
 import {
   AchievementBadge, Body, BurgundyButton, EmptyState, Field, GameModal, GoldButton,
-  Heading, Icon, type IconName, KatiLogo, LeaderboardRow, MenuRow, PlayerAvatar,
+  Heading, Icon, type IconName, KatiLogo, LayoutColumns, LeaderboardRow, MenuRow, PlayerAvatar,
   ProgressBar, Screen, ShopItemCard, VeagleBalance,
 } from './ui';
 
@@ -27,9 +27,11 @@ export function ChallengesScreen() {
       <View style={styles.hero}><Icon name="medal-outline" size={62} /><Body center>{t('preview')} · 12 / 20</Body></View>
       <ProgressBar value={60} label={t('challenges')} />
       <Animated.View entering={FadeInDown.duration(motion.reveal).reduceMotion(ReduceMotion.System)} style={styles.group}>
-        <AchievementBadge label={t('master')} icon="crown-outline" />
-        <AchievementBadge label={t('streak')} icon="trophy-variant-outline" />
-        <AchievementBadge label={t('danger')} icon="cards-spade-outline" detail={t('dangerScope')} />
+        <LayoutColumns count={3}>
+          <AchievementBadge label={t('master')} icon="crown-outline" />
+          <AchievementBadge label={t('streak')} icon="trophy-variant-outline" />
+          <AchievementBadge label={t('danger')} icon="cards-spade-outline" detail={t('dangerScope')} />
+        </LayoutColumns>
       </Animated.View>
     </Screen>
   );
@@ -45,7 +47,9 @@ export function WalletScreen() {
     <Screen title="wallet" tabs="wallet">
       <VeagleBalance amount={demoBalance} />
       <Body center>{t('economy')}</Body>
-      {shop.map(([key, icon]) => <ShopItemCard key={key} label={t(key)} icon={icon} onPress={() => setItem(key)} />)}
+      <LayoutColumns count={3}>
+        {shop.map(([key, icon]) => <ShopItemCard key={key} label={t(key)} icon={icon} onPress={() => setItem(key)} />)}
+      </LayoutColumns>
       <PreviewModal item={item} onClose={() => setItem(null)} detail="economy" />
     </Screen>
   );
@@ -84,9 +88,11 @@ export function LeaderboardScreen() {
         })}
       </View>
       <Body center>{t('preview')}</Body>
-      {rows.map(({ id, avatar, name, rating }, index) => (
-        <LeaderboardRow key={id} rank={index + 1} name={name} avatar={avatar} score={rating.toLocaleString()} />
-      ))}
+      <LayoutColumns>
+        {rows.map(({ id, avatar, name, rating }, index) => (
+          <LeaderboardRow key={id} rank={index + 1} name={name} avatar={avatar} score={rating.toLocaleString()} />
+        ))}
+      </LayoutColumns>
     </Screen>
   );
 }
@@ -99,13 +105,19 @@ export function FriendsScreen() {
   return (
     <Screen title="friends">
       <Body center>{t('preview')}</Body>
-      <Field value={query} onChangeText={setQuery} placeholder={t('search')} accessibilityLabel={t('search')} />
-      {players.map(({ id, name, online, avatar }) => (
-        <MenuRow key={id} label={name} detail={t(online ? 'online' : 'away')} trailing={<PlayerAvatar variant={avatar} />} />
-      ))}
-      {players.length === 0 && <EmptyState message={t('noFriends')} />}
-      <GoldButton label={t('addFriend')} onPress={() => setItem('addFriend')} />
-      <BurgundyButton label={t('invite')} onPress={() => setItem('invite')} />
+      <LayoutColumns>
+        <View style={styles.group}>
+          <Field value={query} onChangeText={setQuery} placeholder={t('search')} accessibilityLabel={t('search')} />
+          <GoldButton label={t('addFriend')} onPress={() => setItem('addFriend')} />
+          <BurgundyButton label={t('invite')} onPress={() => setItem('invite')} />
+        </View>
+        <View style={styles.group}>
+          {players.map(({ id, name, online, avatar }) => (
+            <MenuRow key={id} label={name} detail={t(online ? 'online' : 'away')} trailing={<PlayerAvatar variant={avatar} />} />
+          ))}
+          {players.length === 0 && <EmptyState message={t('noFriends')} />}
+        </View>
+      </LayoutColumns>
       <PreviewModal item={item} onClose={() => setItem(null)} />
     </Screen>
   );
@@ -117,8 +129,10 @@ export function TournamentsScreen() {
   return (
     <Screen title="tournaments">
       <View style={styles.hero}><Icon name="trophy-outline" size={66} /><Body center>{t('preview')}</Body></View>
-      {(['weekly', 'weekend', 'special'] as const).map((key) =>
-        <MenuRow key={key} label={t(key)} icon="trophy-variant-outline" onPress={() => setItem(key)} />)}
+      <LayoutColumns count={3}>
+        {(['weekly', 'weekend', 'special'] as const).map((key) =>
+          <MenuRow key={key} label={t(key)} icon="trophy-variant-outline" onPress={() => setItem(key)} />)}
+      </LayoutColumns>
       <PreviewModal item={item} onClose={() => setItem(null)} />
     </Screen>
   );
@@ -131,20 +145,22 @@ export function SettingsScreen() {
   return (
     <Screen title="settings">
       <Body center>{t('settingsDemo')}</Body>
-      <MenuRow label={t('sound')} icon="volume-high" trailing={
-        <Switch accessibilityLabel={t('sound')} value={sound} onValueChange={(value) => update({ sound: value })}
-          trackColor={{ true: colors.felt }} thumbColor={colors.goldLight} />
-      } />
-      <MenuRow label={t('appearance')} icon="palette-outline" onPress={() => setItem('appearance')} />
-      <MenuRow label={t('language')} detail={language === 'sq' ? 'Shqip' : 'English'} icon="translate"
-        onPress={() => setItem('language')} />
-      <MenuRow label={t('notifications')} icon="bell-outline" trailing={
-        <Switch accessibilityLabel={t('notifications')} value={notifications} onValueChange={(value) => update({ notifications: value })}
-          trackColor={{ true: colors.felt }} thumbColor={colors.goldLight} />
-      } />
-      <MenuRow label={t('privacy')} icon="shield-lock-outline" onPress={() => setItem('privacy')} />
-      <MenuRow label={t('help')} icon="help-circle-outline" onPress={go('/help')} />
-      <MenuRow label={t('about')} icon="information-outline" onPress={go('/about')} />
+      <LayoutColumns count={3}>
+        <MenuRow label={t('sound')} icon="volume-high" trailing={
+          <Switch accessibilityLabel={t('sound')} value={sound} onValueChange={(value) => update({ sound: value })}
+            trackColor={{ true: colors.felt }} thumbColor={colors.goldLight} />
+        } />
+        <MenuRow label={t('appearance')} icon="palette-outline" onPress={() => setItem('appearance')} />
+        <MenuRow label={t('language')} detail={language === 'sq' ? 'Shqip' : 'English'} icon="translate"
+          onPress={() => setItem('language')} />
+        <MenuRow label={t('notifications')} icon="bell-outline" trailing={
+          <Switch accessibilityLabel={t('notifications')} value={notifications} onValueChange={(value) => update({ notifications: value })}
+            trackColor={{ true: colors.felt }} thumbColor={colors.goldLight} />
+        } />
+        <MenuRow label={t('privacy')} icon="shield-lock-outline" onPress={() => setItem('privacy')} />
+        <MenuRow label={t('help')} icon="help-circle-outline" onPress={go('/help')} />
+        <MenuRow label={t('about')} icon="information-outline" onPress={go('/about')} />
+      </LayoutColumns>
       {item === 'language' ? <GameModal title={t('language')} onClose={() => setItem(null)}>
         <MenuRow label="Shqip" onPress={() => { update({ language: 'sq' }); setItem(null); }} />
         <MenuRow label="English" onPress={() => { update({ language: 'en' }); setItem(null); }} />
@@ -162,8 +178,10 @@ export function HelpScreen() {
   const [item, setItem] = useState<(typeof helpItems)[number] | null>(null);
   return (
     <Screen title="help">
-      {helpItems.map((entry) => <MenuRow key={entry[0]} label={t(entry[0])} icon={entry[1]} onPress={() => setItem(entry)} />)}
-      <MenuRow label={t('about')} icon="information-outline" onPress={go('/about')} />
+      <LayoutColumns count={3}>
+        {helpItems.map((entry) => <MenuRow key={entry[0]} label={t(entry[0])} icon={entry[1]} onPress={() => setItem(entry)} />)}
+        <MenuRow label={t('about')} icon="information-outline" onPress={go('/about')} />
+      </LayoutColumns>
       {item && <GameModal title={t(item[0])} onClose={() => setItem(null)}>
         <Body>{t(item[2])}</Body>
         {item[0] === 'guide' && <Body>{t('scoringBody')}</Body>}
@@ -177,12 +195,18 @@ export function AboutScreen() {
   const [item, setItem] = useState<CopyKey | null>(null);
   return (
     <Screen title="about" centered>
-      <KatiLogo small />
-      <Heading>KATI V</Heading>
-      <Body center>{t('onboarding1')}</Body><Body center gold>{t('version')} 1.0.0</Body>
-      <MenuRow label={t('rules')} icon="book-open-variant" onPress={go('/help')} />
-      <MenuRow label={t('privacy')} icon="shield-lock-outline" onPress={() => setItem('privacy')} />
-      <MenuRow label={t('terms')} icon="file-document-outline" onPress={() => setItem('terms')} />
+      <LayoutColumns>
+        <View style={styles.hero}>
+          <KatiLogo small />
+          <Heading>KATI V</Heading>
+          <Body center>{t('onboarding1')}</Body><Body center gold>{t('version')} 1.0.0</Body>
+        </View>
+        <View style={styles.group}>
+          <MenuRow label={t('rules')} icon="book-open-variant" onPress={go('/help')} />
+          <MenuRow label={t('privacy')} icon="shield-lock-outline" onPress={() => setItem('privacy')} />
+          <MenuRow label={t('terms')} icon="file-document-outline" onPress={() => setItem('terms')} />
+        </View>
+      </LayoutColumns>
       <PreviewModal item={item} onClose={() => setItem(null)} />
     </Screen>
   );

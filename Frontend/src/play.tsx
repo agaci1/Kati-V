@@ -9,7 +9,7 @@ import { canEnterOnlineTable, getOnlineTable } from './online-table-catalog';
 import { useCopy, useSession } from './state';
 import { CardHand, FloorIndicator, GameTable, Scoreboard, type PreviewPhase } from './table';
 import { colors, motion, spacing } from './theme';
-import { Body, BurgundyButton, GoldButton, Heading, Icon, LeaderboardRow, LoadingIndicator, Screen } from './ui';
+import { Body, BurgundyButton, GoldButton, Heading, Icon, LeaderboardRow, LayoutColumns, LoadingIndicator, Screen, useLandscapeLayout } from './ui';
 
 function useDemoView() {
   const { overtime, cityTable, onlineFormat } = useLocalSearchParams<{
@@ -28,9 +28,10 @@ function useScoreLabels(view: TableView) {
 }
 
 function TableLayout({ table, children }: { table: ReactNode; children: ReactNode }) {
-  return <View style={styles.tableLayout}>
-    <View style={styles.tableSurface}>{table}</View>
-    <View style={styles.tableControls}>{children}</View>
+  const landscape = useLandscapeLayout();
+  return <View style={[styles.tableLayout, landscape && styles.landscapeTable]}>
+    <View style={[styles.tableSurface, landscape && styles.landscapeSurface]}>{table}</View>
+    <View style={[styles.tableControls, landscape && styles.landscapeControls]}>{children}</View>
   </View>;
 }
 
@@ -78,12 +79,16 @@ function OfflineTable() {
     return (
       <Screen title="matchResults">
         <Heading>{t('matchWinner')} · {labels[winner]}</Heading>
-        {rows.map((row, index) => (
-          <LeaderboardRow key={index} rank={1 + rows.findIndex(({ score }) => score === row.score)}
-            name={row.label} avatar={row.avatar} score={String(row.score)} />
-        ))}
-        <GoldButton label={t('replay')} onPress={() => router.dismissTo('/config')} />
-        <BurgundyButton label={t('home')} onPress={() => router.dismissTo('/home')} />
+        <LayoutColumns>
+          {rows.map((row, index) => (
+            <LeaderboardRow key={index} rank={1 + rows.findIndex(({ score }) => score === row.score)}
+              name={row.label} avatar={row.avatar} score={String(row.score)} />
+          ))}
+        </LayoutColumns>
+        <LayoutColumns>
+          <GoldButton label={t('replay')} onPress={() => router.dismissTo('/config')} />
+          <BurgundyButton label={t('home')} onPress={() => router.dismissTo('/home')} />
+        </LayoutColumns>
       </Screen>
     );
   }
@@ -92,10 +97,10 @@ function OfflineTable() {
     return (
       <Screen title="floorResults">
         <Heading>{t('floor')} {view.floor}</Heading>
-        <Body gold>{t('floorPoints')}</Body>
-        <Scoreboard labels={labels} scores={floorScores} />
-        <Body gold>{t('cumulative')}</Body>
-        <Scoreboard labels={labels} scores={view.scores} />
+        <LayoutColumns>
+          <View><Body gold>{t('floorPoints')}</Body><Scoreboard labels={labels} scores={floorScores} /></View>
+          <View><Body gold>{t('cumulative')}</Body><Scoreboard labels={labels} scores={view.scores} /></View>
+        </LayoutColumns>
         {overtimeRequired && <Body>{t('overtimeBody')}</Body>}
         <GoldButton label={t(overtimeRequired ? 'overtime' : view.floor >= 5 ? 'matchResults' : 'next')}
           onPress={continueMatch} />
@@ -152,9 +157,11 @@ function OfflineCut({ view, deckSize, onCut, children }: {
       {children}
       <Body gold>{t('cutter')} · {view.seats[view.cutterSeat].name}</Body>
       <Body>{label}</Body>
-      <TextInput accessibilityLabel={label} keyboardType="number-pad" maxLength={2}
-        value={input} onChangeText={setInput} style={styles.cutInput} />
-      <GoldButton label={t('cut')} onPress={cut} disabled={!valid} />
+      <LayoutColumns>
+        <TextInput accessibilityLabel={label} keyboardType="number-pad" maxLength={2}
+          value={input} onChangeText={setInput} style={styles.cutInput} />
+        <GoldButton label={t('cut')} onPress={cut} disabled={!valid} />
+      </LayoutColumns>
     </TableLayout>
   );
 }
@@ -231,7 +238,7 @@ export function FloorResultsScreen() {
   const tie = view.format === 'teams' && !extra;
   return (
     <Screen title="floorResults">
-      <View style={styles.emblem}><Icon name="crown-outline" size={64} /></View>
+      <View style={styles.emblem}><Icon name="crown-outline" size={40} /></View>
       <Heading>{t('floor')} {extra ? 6 : 5}</Heading>
       <Body center>{t('preview')} · {t('cumulative')}</Body>
       <Scoreboard labels={labels} scores={demoResults(view.format, extra)} />
@@ -254,16 +261,20 @@ export function MatchResultsScreen() {
   return (
     <Screen title="matchResults">
       <Animated.View entering={FadeInDown.duration(motion.reveal).reduceMotion(ReduceMotion.System)} style={styles.emblem}>
-        <Icon name="trophy-award" size={72} /><Heading>{t('victory')}</Heading>
+        <Icon name="trophy-award" size={40} /><Heading>{t('victory')}</Heading>
         <Body center gold>{t('demoWinner')} · {rows[0].name}</Body>
       </Animated.View>
-      {rows.map(({ name, avatar, score }, index) => (
-        <LeaderboardRow key={index} rank={index + 1} name={name} avatar={avatar} score={String(score)} />
-      ))}
-      <GoldButton label={t('replay')} onPress={() => router.dismissTo({
-        pathname: '/config', params: { cityTable, onlineFormat },
-      })} />
-      <BurgundyButton label={t('home')} onPress={() => router.dismissTo('/home')} />
+      <LayoutColumns>
+        {rows.map(({ name, avatar, score }, index) => (
+          <LeaderboardRow key={index} rank={index + 1} name={name} avatar={avatar} score={String(score)} />
+        ))}
+      </LayoutColumns>
+      <LayoutColumns>
+        <GoldButton label={t('replay')} onPress={() => router.dismissTo({
+          pathname: '/config', params: { cityTable, onlineFormat },
+        })} />
+        <BurgundyButton label={t('home')} onPress={() => router.dismissTo('/home')} />
+      </LayoutColumns>
     </Screen>
   );
 }
@@ -271,6 +282,9 @@ const styles = StyleSheet.create({
   tableLayout: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   tableSurface: { flexGrow: 3, flexBasis: 380, minWidth: 0, maxWidth: '100%' },
   tableControls: { flexGrow: 1, flexBasis: 190, minWidth: 0, maxWidth: '100%', gap: spacing.xs },
+  landscapeTable: { flexWrap: 'nowrap' },
+  landscapeSurface: { flex: 1.25, flexBasis: 0 },
+  landscapeControls: { flex: 1, flexBasis: 0 },
   emblem: { alignItems: 'center', gap: spacing.sm },
   cutInput: { color: colors.ivory, borderColor: colors.goldBorder, borderWidth: 1,
     borderRadius: 8, padding: spacing.sm, minHeight: 44 },
