@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "KATI V",
+    "slug": "kati-v",
+    "scheme": "kativ",
+    "version": "1.0.0",
+    "platforms": ["ios", "android"],
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#050e0b",
+    "orientation": "landscape",
+    "userInterfaceStyle": "dark",
+    "ios": { "bundleIdentifier": "io.kativ.mobile", "supportsTablet": true },
+    "android": { "package": "io.kativ.mobile", "edgeToEdgeEnabled": true },
+    "plugins": ["expo-router", "./plugins/with-ios-scene.cjs"]
+  }
+}
