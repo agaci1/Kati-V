@@ -1,15 +1,15 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Redirect, router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeOut, ReduceMotion } from 'react-native-reanimated';
-import { demoBalance, demoExperience, samplePlayers } from './demo';
-import { canEnterOnlineTable, getOnlineTable, onlineFormats } from './online-table-catalog';
-import { useCopy, useSession, type GameMode } from './state';
-import { colors, gradients, motion, sizes, spacing } from './theme';
+import { router, type Href } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
+import { demoExperience, samplePlayers } from './demo';
+import { IntroLayout } from './intro-layout';
+import { useCopy, useSession } from './state';
+import { colors, goldShadow, gradients, motion, spacing } from './theme';
 import {
-  Body, BurgundyButton, Field, GameModal, GoldButton, Heading, Icon, type IconName,
-  KatiLogo, LayoutColumns, LoadingIndicator, MenuRow, Panel, PlayerAvatar, ProgressBar, Screen, useLandscapeLayout, VeagleBalance,
+  Body, BurgundyButton, Field, GameModal, GoldButton, Heading,
+  KatiLogo, LayoutColumns, LoadingIndicator, MenuRow, PlayerAvatar, ProgressBar, Screen,
 } from './ui';
 
 export function SplashScreen() {
@@ -29,44 +29,6 @@ export function SplashScreen() {
   );
 }
 
-const intro = ['onboarding1', 'onboarding2', 'onboarding3'] as const;
-const tipInterval = 4500;
-const tipFadeIn = FadeIn.duration(motion.reveal).reduceMotion(ReduceMotion.System);
-const tipFadeOut = FadeOut.duration(motion.reveal).reduceMotion(ReduceMotion.System);
-
-export function WelcomeScreen() {
-  const [step, setStep] = useState(0);
-  const t = useCopy();
-  useFocusEffect(useCallback(() => {
-    const timer = setInterval(() => setStep((current) => (current + 1) % intro.length), tipInterval);
-    return () => clearInterval(timer);
-  }, []));
-
-  return (
-    <Screen centered goldFrame>
-      <LayoutColumns>
-        <KatiLogo />
-        <View style={styles.group}>
-          <Body center>{t('welcome')}</Body>
-          <Heading>KATI V</Heading>
-          <View style={styles.tipArea}>
-            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.tipSizer}>
-              <Body center>{t(intro[step])}</Body>
-            </View>
-            <Animated.View key={intro[step]} entering={tipFadeIn} exiting={tipFadeOut} style={styles.tip}>
-              <Body center>{t(intro[step])}</Body>
-            </Animated.View>
-        </View>
-        <View style={styles.dots} accessible accessibilityLabel={`${step + 1} / ${intro.length}`}>
-          {intro.map((key, index) => <View key={key} style={[styles.dot, index === step && styles.litDot]} />)}
-        </View>
-        <BurgundyButton label={t('next')} onPress={() => router.push('/auth')} />
-        </View>
-      </LayoutColumns>
-    </Screen>
-  );
-}
-
 export function AuthScreen() {
   const t = useCopy();
   const [panel, setPanel] = useState<'signIn' | 'register' | null>(null);
@@ -80,10 +42,10 @@ export function AuthScreen() {
     router.replace('/home');
   };
   return (
-    <Screen title="auth" centered>
-      <LayoutColumns>
-        <KatiLogo small />
+    <>
+      <IntroLayout onBack={() => router.canGoBack() ? router.back() : router.replace('/welcome')}>
         <View style={styles.group}>
+          <Heading>{t('auth')}</Heading>
           <Body center>{t('authDemo')}</Body>
           <Field value={draft} onChangeText={setDraft} placeholder={t('name')} accessibilityLabel={t('name')}
             autoCapitalize="words" maxLength={20} />
@@ -94,7 +56,7 @@ export function AuthScreen() {
           }} />
           <MenuRow label={t('guest')} icon="account-outline" onPress={() => enterDemo(draft)} />
         </View>
-      </LayoutColumns>
+      </IntroLayout>
       {panel && <GameModal title={t(panel)} onClose={() => setPanel(null)} primaryAction={{
         label: t('next'), onPress: () => enterDemo(panel === 'register' ? registrationName : draft),
       }}>
@@ -105,7 +67,7 @@ export function AuthScreen() {
           autoComplete="off" autoCapitalize="none" />
         <Field placeholder={t('password')} accessibilityLabel={t('password')} secureTextEntry autoComplete="off" />
       </GameModal>}
-    </Screen>
+    </>
   );
 }
 
@@ -115,17 +77,25 @@ export function ProfileScreen() {
   const [draft, setDraft] = useState(name);
   const [panel, setPanel] = useState<'avatar' | 'cardsTables' | null>(null);
   return (
-    <Screen title="profile" tabs="profile">
+    <Screen title="profile" tabs="profile" wide centered>
       <LayoutColumns>
         <View style={styles.group}>
-          <View style={styles.center}><PlayerAvatar variant={avatar} size={94} /><Heading>{name}</Heading></View>
-          <MenuRow label={`${t('level')} ${demoExperience.level}`} detail={t('preview')} icon="shield-star"
-            onPress={() => router.push('/progression')} />
+          <LinearGradient colors={['#21543c', '#091e17']} style={styles.profileCard}>
+            <View style={styles.avatarFrame}><PlayerAvatar variant={avatar} size={88} /></View>
+            <Heading>{name}</Heading>
+            <View style={styles.profileLevel}>
+              <MenuRow label={`${t('level')} ${demoExperience.level}`} detail={t('preview')} icon="shield-star"
+                onPress={() => router.push('/progression')} />
+            </View>
+          </LinearGradient>
         </View>
         <View style={styles.group}>
-          <Field value={draft} onChangeText={setDraft} placeholder={t('name')} accessibilityLabel={t('name')} maxLength={20} />
-          <GoldButton label={t('save')} disabled={!draft.trim() || draft.trim() === name}
-            onPress={() => update({ name: draft.trim() })} />
+          <LinearGradient colors={gradients.panel} style={styles.profileEditor}>
+            <Body gold>{t('name')}</Body>
+            <Field value={draft} onChangeText={setDraft} placeholder={t('name')} accessibilityLabel={t('name')} maxLength={20} />
+            <GoldButton label={t('save')} disabled={!draft.trim() || draft.trim() === name}
+              onPress={() => update({ name: draft.trim() })} />
+          </LinearGradient>
           <MenuRow label={t('avatar')} icon="account-edit-outline" onPress={() => setPanel('avatar')} />
           <MenuRow label={t('cardsTables')} icon="cards-outline" onPress={() => setPanel('cardsTables')} />
           <MenuRow label={t('settings')} icon="cog-outline" onPress={() => router.push('/settings')} />
@@ -147,106 +117,6 @@ export function ProfileScreen() {
   );
 }
 
-const homeTiles = [
-  ['play', 'cards-playing-outline', '/modes', ['#612821', '#321212']],
-  ['online', 'earth', '/online-tables', ['#254f2c', '#112c1b']],
-  ['friends', 'account-group-outline', '/friends', ['#174957', '#0e2835']],
-  ['ai', 'robot-outline', '/config', ['#58302a', '#2c1726']],
-  ['tournaments', 'trophy-outline', '/tournaments', ['#544021', '#2c2514']],
-  ['challenges', 'medal-outline', '/challenges', ['#46365c', '#251d31']],
-] as const;
-export function HomeScreen() {
-  const t = useCopy();
-  const landscape = useLandscapeLayout();
-  const update = useSession((state) => state.update);
-  return (
-    <Screen tabs="home">
-      <View style={styles.homeHeader}>
-        <VeagleBalance amount={demoBalance} />
-        {landscape && <Heading>{t('home')}</Heading>}
-        <Pressable accessibilityRole="button" accessibilityLabel={t('settings')} style={styles.iconButton}
-          onPress={() => router.push('/settings')}><Icon name="cog-outline" /></Pressable>
-      </View>
-      {!landscape && <Heading>{t('home')}</Heading>}
-      <View style={styles.grid}>
-        {homeTiles.map(([key, icon, path, gradient]) => (
-          <Pressable key={key} accessibilityRole="button" style={({ pressed }) => [styles.tile, landscape && styles.landscapeTile, pressed && styles.pressed]}
-            onPress={() => {
-              if (key === 'online' || key === 'ai') update({ mode: key });
-              router.push(path);
-            }}>
-            <LinearGradient colors={gradient} style={[styles.tileInner, landscape && styles.landscapeTileInner]}>
-              <Icon name={icon} size={32} /><Text style={styles.tileLabel}>{t(key)}</Text>
-            </LinearGradient>
-          </Pressable>
-        ))}
-      </View>
-      <LayoutColumns>
-        <MenuRow label={t('progression')} icon="shield-star-outline" onPress={() => router.push('/progression')} />
-        <MenuRow label={t('help')} icon="book-open-page-variant-outline" onPress={() => router.push('/help')} />
-      </LayoutColumns>
-    </Screen>
-  );
-}
-
-const modes: readonly [GameMode, IconName][] = [
-  ['offline', 'cards-outline'], ['online', 'earth'], ['ai', 'robot-outline'], ['practice', 'school-outline'],
-];
-export function ModeScreen() {
-  const t = useCopy();
-  const update = useSession((state) => state.update);
-  return (
-    <Screen title="modes" centered>
-      <LayoutColumns>
-        {modes.map(([mode, icon]) => <MenuRow key={mode} label={t(mode)} icon={icon}
-          onPress={() => { update({ mode }); router.push(mode === 'online' ? '/online-tables' : '/config'); }} />)}
-      </LayoutColumns>
-    </Screen>
-  );
-}
-
-const formats = ['three', 'four', 'teams'] as const;
-export function ConfigurationScreen() {
-  const t = useCopy();
-  const { format, mode, update } = useSession();
-  const { cityTable, onlineFormat } = useLocalSearchParams<{ cityTable?: string; onlineFormat?: string }>();
-  const [tableFormat, setTableFormat] = useState<(typeof onlineFormats)[number]>(onlineFormat === 'teams' ? 'teams' : 'four');
-  const selectedTable = mode === 'online' ? getOnlineTable(cityTable) : undefined;
-  if (mode === 'online' && (!selectedTable || !canEnterOnlineTable(selectedTable.fee))) {
-    return <Redirect href="/online-tables" />;
-  }
-  const availableFormats = selectedTable ? onlineFormats : formats;
-  const selectedFormat = selectedTable ? tableFormat : format;
-  return (
-    <Screen title="config" centered>
-      <Heading>{selectedTable ? `${selectedTable.city} ${selectedTable.title}` : t(mode)}</Heading>
-      {selectedTable && <Body center>{t('onlineFourSeats')}</Body>}
-      <Panel><View style={styles.group}>
-        <Body gold>{t('format')}</Body>
-        <LayoutColumns count={availableFormats.length}>
-          {availableFormats.map((option) => {
-            const Choice = selectedFormat === option ? GoldButton : BurgundyButton;
-            const label = selectedTable ? t(option === 'teams' ? 'onlineTeams' : 'onlineSingles') : t(option);
-            return <Choice key={option} label={label} selected={selectedFormat === option}
-              onPress={() => {
-                if (selectedTable && option !== 'three') setTableFormat(option);
-                else update({ format: option });
-              }} />;
-          })}
-        </LayoutColumns>
-      </View></Panel>
-      {mode !== 'offline' && <Body center>{t('preview')} · {t('service')}</Body>}
-      <GoldButton label={t(mode === 'offline' ? 'startOffline' : 'start')} onPress={() => {
-        if (mode === 'offline') router.push({ pathname: '/table', params: { offline: '1' } });
-        else if (selectedTable) {
-          router.push({ pathname: '/table', params: { cityTable: selectedTable.id, onlineFormat: tableFormat } });
-        }
-        else router.push('/table');
-      }} />
-    </Screen>
-  );
-}
-
 export function MissingScreen() {
   const t = useCopy();
   return <Screen centered><Heading>{t('notFound')}</Heading>
@@ -260,20 +130,14 @@ export function go(path: Href) {
 const styles = StyleSheet.create({
   group: { gap: spacing.sm },
   center: { alignItems: 'center', gap: spacing.sm },
-  tipArea: { minHeight: 44, justifyContent: 'center' },
-  tipSizer: { opacity: 0 },
-  tip: { ...StyleSheet.absoluteFillObject, justifyContent: 'center' },
-  dots: { flexDirection: 'row', alignSelf: 'center', gap: spacing.sm },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.line },
-  litDot: { backgroundColor: colors.gold },
+  profileCard: {
+    ...goldShadow, alignItems: 'center', gap: spacing.sm, padding: spacing.md,
+    borderWidth: 1, borderColor: colors.gold, borderRadius: 18,
+  },
+  avatarFrame: { borderRadius: 52, borderWidth: 2, borderColor: colors.gold, padding: 4, backgroundColor: colors.background },
+  profileLevel: { alignSelf: 'stretch' },
+  profileEditor: {
+    gap: spacing.sm, padding: spacing.sm, borderWidth: 1, borderColor: colors.goldBorder, borderRadius: 16,
+  },
   avatarChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center' },
-  homeHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  iconButton: { minWidth: sizes.touch, minHeight: sizes.touch, justifyContent: 'center', alignItems: 'center', borderRadius: sizes.radius, borderWidth: 1, borderColor: colors.line, backgroundColor: gradients.panel[0] },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.sm },
-  tile: { width: '48.5%', borderColor: colors.goldBorder, borderWidth: 1, borderRadius: sizes.radius, overflow: 'hidden' },
-  landscapeTile: { width: '32%' },
-  landscapeTileInner: { minHeight: 76 },
-  tileInner: { minHeight: 108, alignItems: 'center', justifyContent: 'center', gap: spacing.xs, padding: spacing.sm },
-  tileLabel: { color: colors.ivory, fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  pressed: { opacity: 0.72 },
 });

@@ -1,1 +1,1 @@
-export { ConfigurationScreen as default } from '../src/navigation';
+export { ConfigurationScreen as default } from '../src/game-setup';

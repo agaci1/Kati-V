@@ -1,1 +1,1 @@
-export { LeaderboardScreen as default } from '../src/community';
+export { LeaderboardScreen as default } from '../src/leaderboard';

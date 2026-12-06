@@ -2,11 +2,13 @@ import type { Card, PublicSeat, TableView } from './match';
 import type { TableFormat } from './state';
 
 export const samplePlayers = [
-  { id: 'p0', name: 'Alkeo', avatar: 0, rating: 2450, online: true },
-  { id: 'p1', name: 'Erion', avatar: 1, rating: 2310, online: true },
-  { id: 'p2', name: 'Bora', avatar: 2, rating: 2120, online: true },
-  { id: 'p3', name: 'Dritan', avatar: 3, rating: 2000, online: false },
+  { id: 'p0', name: 'Alkeo', avatar: 0, rating: 2450, country: 'countryAlbania', level: 12, online: true },
+  { id: 'p1', name: 'Erion', avatar: 1, rating: 2310, country: 'countryKosovo', level: 11, online: true },
+  { id: 'p2', name: 'Bora', avatar: 2, rating: 2120, country: 'countryAlbania', level: 10, online: true },
+  { id: 'p3', name: 'Dritan', avatar: 3, rating: 2000, country: 'countryKosovo', level: 9, online: false },
 ] as const;
+
+export const demoPlayerId = samplePlayers[0].id;
 
 export const demoBalance = 12450;
 export const demoExperience = { level: 12, current: 7250, target: 10000 };

@@ -1,1 +1,1 @@
-export { ProgressionScreen as default } from '../src/community';
+export { ProgressionScreen as default } from '../src/help-progression';

@@ -1,1 +1,1 @@
-export { WelcomeScreen as default } from '../src/navigation';
+export { WelcomeScreen as default } from '../src/welcome';

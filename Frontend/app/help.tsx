@@ -1,1 +1,1 @@
-export { HelpScreen as default } from '../src/community';
+export { HelpScreen as default } from '../src/help-progression';

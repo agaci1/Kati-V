@@ -1,1 +1,1 @@
-export { ModeScreen as default } from '../src/navigation';
+export { ModeScreen as default } from '../src/game-setup';

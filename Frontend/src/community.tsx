@@ -1,15 +1,17 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
-import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
+import { CardCarousel, HorizontalCards, type GalleryCard } from './card-carousel';
 import type { CopyKey } from './copy';
-import { demoBalance, demoExperience, samplePlayers } from './demo';
+import { demoBalance, samplePlayers } from './demo';
+import { modesEventsArt } from './modes-events-art';
 import { go } from './navigation';
 import { useCopy, useSession } from './state';
-import { colors, motion, spacing } from './theme';
+import { colors, goldShadow, gradients, spacing } from './theme';
 import {
-  AchievementBadge, Body, BurgundyButton, EmptyState, Field, GameModal, GoldButton,
-  Heading, Icon, type IconName, KatiLogo, LayoutColumns, LeaderboardRow, MenuRow, PlayerAvatar,
-  ProgressBar, Screen, ShopItemCard, VeagleBalance,
+  Body, BurgundyButton, EmptyState, Field, GameModal, GoldButton,
+  Heading, KatiLogo, LayoutColumns, MenuRow, PlayerAvatar,
+  ProgressBar, Screen, VeagleBalance,
 } from './ui';
 
 function PreviewModal({ item, onClose, detail = 'service' }: {
@@ -20,79 +22,44 @@ function PreviewModal({ item, onClose, detail = 'service' }: {
   return <GameModal title={t(item)} onClose={onClose}><Body>{t(detail)}</Body></GameModal>;
 }
 
+const challengeCards = [
+  { title: 'master', art: 7, palette: ['#144632', '#062318'] },
+  { title: 'streak', art: 8, palette: ['#533861', '#251731'] },
+  { title: 'danger', detail: 'dangerScope', art: 9, palette: ['#59231d', '#260b0c'] },
+] as const satisfies readonly GalleryCard[];
+
 export function ChallengesScreen() {
   const t = useCopy();
   return (
-    <Screen title="challenges">
-      <View style={styles.hero}><Icon name="medal-outline" size={62} /><Body center>{t('preview')} · 12 / 20</Body></View>
-      <ProgressBar value={60} label={t('challenges')} />
-      <Animated.View entering={FadeInDown.duration(motion.reveal).reduceMotion(ReduceMotion.System)} style={styles.group}>
-        <LayoutColumns count={3}>
-          <AchievementBadge label={t('master')} icon="crown-outline" />
-          <AchievementBadge label={t('streak')} icon="trophy-variant-outline" />
-          <AchievementBadge label={t('danger')} icon="cards-spade-outline" detail={t('dangerScope')} />
-        </LayoutColumns>
-      </Animated.View>
+    <Screen title="challenges" wide centered>
+      <LinearGradient colors={gradients.panel} style={styles.progressSummary}>
+        <Body center gold>{t('preview')} · 12 / 20</Body>
+        <ProgressBar value={60} label={t('challenges')} />
+      </LinearGradient>
+      <CardCarousel items={challengeCards} atlas={modesEventsArt} />
     </Screen>
   );
 }
 
 const shop = [
-  ['cardsPack', 'cards-playing-outline'], ['premiumTable', 'poker-chip'], ['exclusiveAvatar', 'account-star-outline'],
-] as const;
+  { title: 'cardsPack', detail: 'shopCardsDetail', art: 0, palette: ['#59231d', '#260b0c'] },
+  { title: 'premiumTable', detail: 'shopTableDetail', art: 1, palette: ['#144632', '#062318'] },
+  { title: 'exclusiveAvatar', detail: 'shopAvatarDetail', art: 2, palette: ['#234a64', '#111f34'] },
+] as const satisfies readonly GalleryCard[];
+
+const shopAtlas = { source: require('../assets/shop-card-art.jpg'), columns: 3, rows: 1, tileAspect: 1 };
+
 export function WalletScreen() {
   const t = useCopy();
   const [item, setItem] = useState<CopyKey | null>(null);
   return (
-    <Screen title="wallet" tabs="wallet">
-      <VeagleBalance amount={demoBalance} />
-      <Body center>{t('economy')}</Body>
-      <LayoutColumns count={3}>
-        {shop.map(([key, icon]) => <ShopItemCard key={key} label={t(key)} icon={icon} onPress={() => setItem(key)} />)}
-      </LayoutColumns>
-      <PreviewModal item={item} onClose={() => setItem(null)} detail="economy" />
-    </Screen>
-  );
-}
-
-export function ProgressionScreen() {
-  const t = useCopy();
-  const { level, current, target } = demoExperience;
-  return (
-    <Screen title="progression">
+    <Screen title="wallet" tabs="wallet" wide>
       <View style={styles.hero}>
-        <Icon name="shield-star" size={68} />
-        <Heading>{t('level')} {level}</Heading><Body center>{t('preview')}</Body>
-        <Body gold>EXP {current.toLocaleString()} / {target.toLocaleString()}</Body>
+        <VeagleBalance amount={demoBalance} />
+        <Body center>{t('economy')}</Body>
       </View>
-      <Animated.View entering={FadeInDown.duration(motion.reveal).reduceMotion(ReduceMotion.System)}>
-        <ProgressBar value={current / target * 100} label="EXP" />
-      </Animated.View>
-      <MenuRow label={`${t('nextLevel')} · ${level + 1}`} detail={t('rewards')} icon="star-circle-outline" />
-    </Screen>
-  );
-}
-
-export function LeaderboardScreen() {
-  const t = useCopy();
-  const [filter, setFilter] = useState<'global' | 'friends'>('global');
-  const rows = filter === 'global' ? samplePlayers : samplePlayers.slice(1);
-  return (
-    <Screen title="leaderboard" tabs="leaderboard">
-      <View style={styles.row}>
-        {(['global', 'friends'] as const).map((option) => {
-          const Choice = filter === option ? GoldButton : BurgundyButton;
-          return <View key={option} style={styles.grow}>
-            <Choice selected={filter === option} label={t(option)} onPress={() => setFilter(option)} />
-          </View>;
-        })}
-      </View>
-      <Body center>{t('preview')}</Body>
-      <LayoutColumns>
-        {rows.map(({ id, avatar, name, rating }, index) => (
-          <LeaderboardRow key={id} rank={index + 1} name={name} avatar={avatar} score={rating.toLocaleString()} />
-        ))}
-      </LayoutColumns>
+      <CardCarousel items={shop} atlas={shopAtlas} onSelect={({ title }) => setItem(title)} />
+      <PreviewModal item={item} onClose={() => setItem(null)} detail="economy" />
     </Screen>
   );
 }
@@ -103,36 +70,46 @@ export function FriendsScreen() {
   const [item, setItem] = useState<CopyKey | null>(null);
   const players = samplePlayers.slice(1).filter(({ name }) => name.toLowerCase().includes(query.trim().toLowerCase()));
   return (
-    <Screen title="friends">
+    <Screen title="friends" wide centered>
       <Body center>{t('preview')}</Body>
-      <LayoutColumns>
-        <View style={styles.group}>
-          <Field value={query} onChangeText={setQuery} placeholder={t('search')} accessibilityLabel={t('search')} />
+      <LinearGradient colors={gradients.panel} style={styles.friendActions}>
+        <Field value={query} onChangeText={setQuery} placeholder={t('search')} accessibilityLabel={t('search')} />
+        <LayoutColumns>
           <GoldButton label={t('addFriend')} onPress={() => setItem('addFriend')} />
           <BurgundyButton label={t('invite')} onPress={() => setItem('invite')} />
-        </View>
-        <View style={styles.group}>
-          {players.map(({ id, name, online, avatar }) => (
-            <MenuRow key={id} label={name} detail={t(online ? 'online' : 'away')} trailing={<PlayerAvatar variant={avatar} />} />
-          ))}
-          {players.length === 0 && <EmptyState message={t('noFriends')} />}
-        </View>
-      </LayoutColumns>
+        </LayoutColumns>
+      </LinearGradient>
+      {players.length ? (
+        <HorizontalCards count={players.length} renderCards={(width) => players.map(({ id, name, online, avatar }) => (
+          <LinearGradient key={id} colors={online ? ['#225039', '#0a281b'] : ['#293939', '#101e1d']}
+            style={[styles.friendCard, { width }, online && styles.onlineCard]}>
+            <PlayerAvatar variant={avatar} size={56} active={online} />
+            <Heading>{name}</Heading>
+            <View style={styles.presence}>
+              <View style={[styles.presenceDot, online && styles.onlineDot]} />
+              <Body center>{t(online ? 'online' : 'away')}</Body>
+            </View>
+          </LinearGradient>
+        ))} />
+      ) : <EmptyState message={t('noFriends')} />}
       <PreviewModal item={item} onClose={() => setItem(null)} />
     </Screen>
   );
 }
 
+const tournamentCards = [
+  { title: 'weekly', art: 4, palette: ['#144632', '#062318'] },
+  { title: 'weekend', art: 5, palette: ['#234a64', '#111f34'] },
+  { title: 'special', art: 6, palette: ['#59231d', '#260b0c'] },
+] as const satisfies readonly GalleryCard[];
+
 export function TournamentsScreen() {
   const t = useCopy();
   const [item, setItem] = useState<CopyKey | null>(null);
   return (
-    <Screen title="tournaments">
-      <View style={styles.hero}><Icon name="trophy-outline" size={66} /><Body center>{t('preview')}</Body></View>
-      <LayoutColumns count={3}>
-        {(['weekly', 'weekend', 'special'] as const).map((key) =>
-          <MenuRow key={key} label={t(key)} icon="trophy-variant-outline" onPress={() => setItem(key)} />)}
-      </LayoutColumns>
+    <Screen title="tournaments" wide centered>
+      <Body center>{t('preview')}</Body>
+      <CardCarousel items={tournamentCards} atlas={modesEventsArt} onSelect={({ title }) => setItem(title)} />
       <PreviewModal item={item} onClose={() => setItem(null)} />
     </Screen>
   );
@@ -169,27 +146,6 @@ export function SettingsScreen() {
   );
 }
 
-const helpItems: readonly [CopyKey, IconName, CopyKey][] = [
-  ['rules', 'book-open-variant', 'rulesBody'], ['faq', 'help-circle-outline', 'overtimeBody'],
-  ['guide', 'cards-outline', 'guideBody'], ['support', 'lifebuoy', 'service'],
-];
-export function HelpScreen() {
-  const t = useCopy();
-  const [item, setItem] = useState<(typeof helpItems)[number] | null>(null);
-  return (
-    <Screen title="help">
-      <LayoutColumns count={3}>
-        {helpItems.map((entry) => <MenuRow key={entry[0]} label={t(entry[0])} icon={entry[1]} onPress={() => setItem(entry)} />)}
-        <MenuRow label={t('about')} icon="information-outline" onPress={go('/about')} />
-      </LayoutColumns>
-      {item && <GameModal title={t(item[0])} onClose={() => setItem(null)}>
-        <Body>{t(item[2])}</Body>
-        {item[0] === 'guide' && <Body>{t('scoringBody')}</Body>}
-      </GameModal>}
-    </Screen>
-  );
-}
-
 export function AboutScreen() {
   const t = useCopy();
   const [item, setItem] = useState<CopyKey | null>(null);
@@ -213,8 +169,20 @@ export function AboutScreen() {
 }
 
 const styles = StyleSheet.create({
+  progressSummary: {
+    padding: spacing.sm, gap: spacing.xs, borderWidth: 1, borderColor: colors.goldBorder, borderRadius: 14,
+  },
+  friendActions: {
+    padding: spacing.sm, gap: spacing.sm, borderWidth: 1, borderColor: colors.goldBorder, borderRadius: 16,
+  },
+  friendCard: {
+    ...goldShadow, alignItems: 'center', gap: spacing.xs, padding: spacing.sm,
+    borderWidth: 1, borderColor: colors.line, borderRadius: 18,
+  },
+  onlineCard: { borderColor: colors.goldBorder },
+  presence: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  presenceDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.muted },
+  onlineDot: { backgroundColor: colors.green },
   hero: { alignItems: 'center', gap: spacing.sm },
   group: { gap: spacing.sm },
-  row: { flexDirection: 'row', gap: spacing.sm },
-  grow: { flex: 1 },
 });
