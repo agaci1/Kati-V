@@ -83,11 +83,12 @@ function GalleryTile({ card, atlas, width, artHeight, onPress }: {
 export function CardCarousel<Card extends GalleryCard>({ items, atlas, onSelect }: {
   items: readonly Card[]; atlas: CardAtlas; onSelect?: (card: Card) => void;
 }) {
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
+  const artHeight = Math.max(86, height * (width > height ? 0.31 : 0.36));
   return (
     <HorizontalCards count={items.length} renderCards={(cardWidth) => items.map((card) => (
       <GalleryTile key={card.title} card={card} atlas={atlas} width={cardWidth}
-        artHeight={Math.min(cardWidth * 0.75, Math.max(100, height * 0.36))}
+        artHeight={Math.min(cardWidth * 0.75, artHeight)}
         onPress={onSelect ? () => onSelect(card) : undefined} />
     ))} />
   );
@@ -96,55 +97,69 @@ export function CardCarousel<Card extends GalleryCard>({ items, atlas, onSelect 
 export function HorizontalCards({ count, renderCards }: { count: number; renderCards: (width: number) => ReactNode }) {
   const t = useCopy();
   const reduceMotion = useReducedMotion();
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height } = useWindowDimensions();
   const scroll = useRef<ScrollView>(null);
   const [viewport, setViewport] = useState(0);
   const [offset, setOffset] = useState(0);
   const width = viewport || Math.max(1, windowWidth - 2 * spacing.md);
   const preferred = width >= 670 ? 3.13 : width >= 490 ? 2.15 : 1.15;
+  const sideArrows = windowWidth > height && count > preferred;
+  const trackWidth = Math.max(1, width - (sideArrows ? 2 * (44 + spacing.xs) : 0));
   const visible = Math.max(1, Math.min(preferred, count));
   const gaps = Math.ceil(visible) - 1;
-  const cardWidth = Math.max(1, Math.floor((width - gaps * spacing.sm) / visible));
+  const cardWidth = Math.max(1, Math.floor((trackWidth - gaps * spacing.sm) / visible));
   const stride = cardWidth + spacing.sm;
-  const maxOffset = Math.max(0, count * stride - spacing.sm - width);
+  const maxOffset = Math.max(0, count * stride - spacing.sm - trackWidth);
+
+  const hasMore = maxOffset > 1;
+  const atStart = offset <= 1;
+  const atEnd = offset >= maxOffset - 1;
+  const previous = hasMore && (
+    <Pressable accessibilityRole="button" accessibilityLabel={t('previousCards')}
+      disabled={atStart} accessibilityState={{ disabled: atStart }}
+      style={[styles.step, atStart && styles.inactive]}
+      onPress={() => scroll.current?.scrollTo({ x: Math.max(0, Math.ceil(offset / stride - 0.01) * stride - stride), animated: !reduceMotion })}>
+      <Icon name="chevron-left" size={22} />
+    </Pressable>
+  );
+  const next = hasMore && (
+    <Pressable accessibilityRole="button" accessibilityLabel={t('nextCards')}
+      disabled={atEnd} accessibilityState={{ disabled: atEnd }}
+      style={[styles.step, atEnd && styles.inactive]}
+      onPress={() => scroll.current?.scrollTo({ x: Math.min(maxOffset, Math.floor(offset / stride + 0.01) * stride + stride), animated: !reduceMotion })}>
+      <Icon name="chevron-right" size={22} />
+    </Pressable>
+  );
 
   return (
     <View onLayout={({ nativeEvent }) => setViewport(nativeEvent.layout.width)} style={styles.carousel}>
-      <ScrollView
-        ref={scroll}
-        horizontal
-        decelerationRate="fast"
-        snapToInterval={stride}
-        showsHorizontalScrollIndicator={false}
-        onScroll={({ nativeEvent }) => setOffset(nativeEvent.contentOffset.x)}
-        scrollEventThrottle={32}
-        contentContainerStyle={styles.track}
-      >
-        {renderCards(cardWidth)}
-      </ScrollView>
-      {maxOffset > 1 && (
-        <View style={styles.steps}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('previousCards')}
-            disabled={offset <= 1} accessibilityState={{ disabled: offset <= 1 }}
-            style={[styles.step, offset <= 1 && styles.inactive]}
-            onPress={() => scroll.current?.scrollTo({ x: Math.max(0, Math.ceil(offset / stride - 0.01) * stride - stride), animated: !reduceMotion })}>
-            <Icon name="chevron-left" size={22} />
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('nextCards')}
-            disabled={offset >= maxOffset - 1} accessibilityState={{ disabled: offset >= maxOffset - 1 }}
-            style={[styles.step, offset >= maxOffset - 1 && styles.inactive]}
-            onPress={() => scroll.current?.scrollTo({ x: Math.min(maxOffset, Math.floor(offset / stride + 0.01) * stride + stride), animated: !reduceMotion })}>
-            <Icon name="chevron-right" size={22} />
-          </Pressable>
-        </View>
-      )}
+      <View style={styles.trackRow}>
+        {sideArrows && previous}
+        <ScrollView
+          ref={scroll}
+          horizontal
+          decelerationRate="fast"
+          snapToInterval={stride}
+          showsHorizontalScrollIndicator={false}
+          onScroll={({ nativeEvent }) => setOffset(nativeEvent.contentOffset.x)}
+          scrollEventThrottle={32}
+          style={styles.scroller}
+          contentContainerStyle={styles.track}
+        >
+          {renderCards(cardWidth)}
+        </ScrollView>
+        {sideArrows && next}
+      </View>
+      {!sideArrows && hasMore && <View style={styles.steps}>{previous}{next}</View>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   carousel: { width: '100%' },
-  track: { gap: spacing.sm, paddingBottom: spacing.sm, alignItems: 'stretch' },
+  trackRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  scroller: { flex: 1 },
+  track: { gap: spacing.sm, paddingVertical: spacing.xs, alignItems: 'stretch' },
   card: {
     ...goldShadow, borderRadius: 17, borderWidth: outerBorder, borderColor: colors.gold,
     backgroundColor: '#352414', padding: framePadding,

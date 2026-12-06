@@ -3,6 +3,15 @@ import type { TableFormat } from './state';
 
 const suits: readonly Suit[] = ['♠', '♥', '♦', '♣'];
 const ranks: readonly Rank[] = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+
+export function leadingPlay(played: TableView['played']) {
+  const opening = played[0];
+  if (!opening) return undefined;
+  return played.reduce((best, play) =>
+    play.card.suit === opening.card.suit && ranks.indexOf(play.card.rank) > ranks.indexOf(best.card.rank)
+      ? play : best, opening);
+}
+
 const sameCard = (a: Card, b: Card) => a.rank === b.rank && a.suit === b.suit;
 
 function shuffle(deck: readonly Card[]) {
@@ -107,10 +116,7 @@ export function createOfflineMatch(
       hands[seat].splice(hands[seat].indexOf(card), 1);
       played.push({ seat, card });
       if (played.length === count) {
-        const lead = played[0].card.suit;
-        const { seat: winner } = played.reduce((best, play) =>
-          play.card.suit === lead && ranks.indexOf(play.card.rank) > ranks.indexOf(best.card.rank)
-            ? play : best);
+        const winner = leadingPlay(played)!.seat;
         const points = played.reduce((sum, play) => sum + cardPoints(play.card), 2);
         const competitor = format === 'teams' ? winner % 2 : winner;
         scores[competitor] += points;

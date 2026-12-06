@@ -4,8 +4,10 @@ import { demoBalance } from './demo';
 
 export const onlineFormats = ['four', 'teams'] as const;
 
+export type OnlineTableId = 'berat' | 'shkoder' | 'korce' | 'sarande' | 'tirane';
+
 export const onlineTables: readonly {
-  id: string;
+  id: OnlineTableId;
   city: string;
   title: string;
   detail: CopyKey;

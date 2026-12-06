@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { createOfflineMatch } from '../src/offline.ts';
+import { createOfflineMatch, leadingPlay } from '../src/offline.ts';
 
 const fixture = JSON.parse(readFileSync(new URL('../../docs/fixtures/core-rules-v1.json', import.meta.url)));
 const suits = { SPADES: '♠', HEARTS: '♥', DIAMONDS: '♦', CLUBS: '♣' };
@@ -88,4 +88,15 @@ test('offline commands reject invalid cuts, stale taps and illegal plays without
   assert.ok(offSuit);
   assert.throws(() => match.submit(responding.revision, { type: 'play', card: offSuit }), /Illegal/);
   assert.deepEqual(match.getView(), responding);
+});
+
+test('the current trick leader follows the opening suit as each card is played', () => {
+  const plays = [
+    { seat: 1, card: { rank: '7', suit: '♣' } },
+    { seat: 3, card: { rank: 'A', suit: '♠' } },
+    { seat: 2, card: { rank: 'K', suit: '♣' } },
+    { seat: 0, card: { rank: 'Q', suit: '♣' } },
+  ];
+  assert.equal(leadingPlay([]), undefined);
+  assert.deepEqual(plays.map((_, index) => leadingPlay(plays.slice(0, index + 1)).seat), [1, 1, 2, 2]);
 });

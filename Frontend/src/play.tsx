@@ -2,7 +2,8 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
-import { collectedPreview, demoResults, demoTable } from './demo';
+import { CityPlaque } from './city-plaque';
+import { collectedPreview, demoResults, demoTable, samplePlayers } from './demo';
 import type { Card, TableView } from './match';
 import { createOfflineMatch } from './offline';
 import { canEnterOnlineTable, getOnlineTable } from './online-table-catalog';
@@ -27,12 +28,17 @@ function useScoreLabels(view: TableView) {
   return view.format === 'teams' ? [t('teamA'), t('teamB')] : view.seats.map(({ name }) => name);
 }
 
-function TableLayout({ table, children }: { table: ReactNode; children: ReactNode }) {
+function TableLayout({ table, hand, children }: { table: ReactNode; hand?: ReactNode; children: ReactNode }) {
   const landscape = useLandscapeLayout();
-  return <View style={[styles.tableLayout, landscape && styles.landscapeTable]}>
-    <View style={[styles.tableSurface, landscape && styles.landscapeSurface]}>{table}</View>
-    <View style={[styles.tableControls, landscape && styles.landscapeControls]}>{children}</View>
-  </View>;
+  return (
+    <View style={styles.tableLayout}>
+      <View style={[styles.tableMain, landscape && styles.landscapeTable]}>
+        <View style={[styles.tableSurface, landscape && styles.landscapeSurface]}>{table}</View>
+        <View style={[styles.tableControls, landscape && styles.landscapeControls]}>{children}</View>
+      </View>
+      {hand}
+    </View>
+  );
 }
 
 export function TableScreen() {
@@ -67,6 +73,8 @@ function OfflineTable() {
   const [snapshot, setSnapshot] = useState(match.getView);
   const { view, phase, revision, deckSize, legal, lastTrick, floorScores, winner, overtimeRequired } = snapshot;
   const labels = useScoreLabels(view);
+  const [selection, setSelection] = useState<{ revision: number; card: Card } | null>(null);
+  const selectedCard = selection?.revision === revision ? selection.card : null;
   const submit = (command: Parameters<typeof match.submit>[1]) => {
     if (match.getView().revision === revision) setSnapshot(match.submit(revision, command));
   };
@@ -121,7 +129,10 @@ function OfflineTable() {
         </OfflineCut>
       ) : (
         <TableLayout table={<GameTable view={view} phase={phase === 'trick' ? 'collect' : 'hand'}
-          played={view.played} onCut={() => {}} live />}>
+          played={view.played} onCut={() => {}} live />}
+          hand={phase === 'play' && <CardHand key={revision} cards={view.hand}
+            canPlay={(card) => legal.some(({ rank, suit }) => rank === card.rank && suit === card.suit)}
+            onSelect={(card) => setSelection(card ? { revision, card } : null)} />}>
           {summary}
           {phase === 'handoff' && <>
             <Body gold>{t('handoff')} {actor}</Body>
@@ -130,8 +141,8 @@ function OfflineTable() {
           {phase === 'play' && <>
             <Body gold>{t('turn')} · {actor}</Body>
             {legal.length < view.hand.length && <Body>{t('followSuit')}</Body>}
-            <OfflineHand key={revision} hand={view.hand} legal={legal}
-              onPlay={(card) => submit({ type: 'play', card })} />
+            <GoldButton label={t('playCard')} disabled={!selectedCard}
+              onPress={() => { if (selectedCard) submit({ type: 'play', card: selectedCard }); }} />
           </>}
           {lastTrick && <>
             <Body gold>{t('trickWinner')} · {view.seats[lastTrick.winner].name} ({lastTrick.points})</Body>
@@ -166,21 +177,6 @@ function OfflineCut({ view, deckSize, onCut, children }: {
   );
 }
 
-function OfflineHand({ hand, legal, onPlay }: {
-  hand: readonly Card[]; legal: readonly Card[]; onPlay: (card: Card) => void;
-}) {
-  const t = useCopy();
-  const [selected, setSelected] = useState<Card | null>(null);
-  return (
-    <>
-      <CardHand cards={hand} onSelect={setSelected}
-        canPlay={(card) => legal.some(({ rank, suit }) => rank === card.rank && suit === card.suit)} />
-      <GoldButton label={t('playCard')} disabled={!selected}
-        onPress={() => { if (selected) onPlay(selected); }} />
-    </>
-  );
-}
-
 const previewTransitions: Partial<Record<PreviewPhase, readonly [PreviewPhase, number]>> = {
   splitting: ['deal', motion.cut],
   deal: ['hand', motion.deal],
@@ -202,9 +198,12 @@ function TablePreview({ view }: { view: TableView }) {
   }, [phase]);
   const played = phase === 'collect' ? collectedPreview(view) : view.played;
   return (
-    <Screen title="table" wide>
-      <TableLayout table={<GameTable view={view} phase={phase} played={played} onCut={() => setPhase('splitting')} />}>
-        <Body center>{table ? `${table.city} ${table.title} · ${t('preview')}` : t('preview')}</Body>
+    <Screen title="table" wide backdrop={table?.image}>
+      <TableLayout table={<GameTable view={view} phase={phase} played={played}
+        levels={samplePlayers.map(({ level }) => level)} onCut={() => setPhase('splitting')} />}
+        hand={phase === 'hand' && <CardHand cards={view.hand} />}>
+        {table && <CityPlaque table={table} />}
+        <Body center>{t('preview')}</Body>
         {view.floor > 5 && <Body center gold>{t('overtimeBody')}</Body>}
         <FloorIndicator view={view} />
         <Scoreboard labels={labels} scores={view.scores} />
@@ -219,7 +218,6 @@ function TablePreview({ view }: { view: TableView }) {
         </>}
         {phase === 'hand' && <>
           <Body gold>{t('turn')} · {view.seats[view.turnSeat].name}</Body>
-          <CardHand cards={view.hand} />
           <BurgundyButton label={t('showTrick')} onPress={() => setPhase('collect')} />
         </>}
         {phase === 'collect' && <LoadingIndicator label={t('collect')} />}
@@ -279,11 +277,12 @@ export function MatchResultsScreen() {
   );
 }
 const styles = StyleSheet.create({
-  tableLayout: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  tableLayout: { gap: spacing.xs },
+  tableMain: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   tableSurface: { flexGrow: 3, flexBasis: 380, minWidth: 0, maxWidth: '100%' },
   tableControls: { flexGrow: 1, flexBasis: 190, minWidth: 0, maxWidth: '100%', gap: spacing.xs },
   landscapeTable: { flexWrap: 'nowrap' },
-  landscapeSurface: { flex: 1.25, flexBasis: 0 },
+  landscapeSurface: { flex: 1.35, flexBasis: 0 },
   landscapeControls: { flex: 1, flexBasis: 0 },
   emblem: { alignItems: 'center', gap: spacing.sm },
   cutInput: { color: colors.ivory, borderColor: colors.goldBorder, borderWidth: 1,

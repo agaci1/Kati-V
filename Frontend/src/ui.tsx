@@ -4,7 +4,7 @@ import { router, type Href } from 'expo-router';
 import { Children, useEffect, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
-  type TextInputProps,
+  type ImageSourcePropType, type TextInputProps,
 } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -31,10 +31,17 @@ export function Texture({ id }: { id: string }) {
   );
 }
 
-export function GameBackground({ children, goldFrame = false }: { children: ReactNode; goldFrame?: boolean }) {
+export function GameBackground({ children, goldFrame = false, backdrop }: {
+  children: ReactNode; goldFrame?: boolean; backdrop?: ImageSourcePropType;
+}) {
   return (
     <LinearGradient colors={gradients.background} style={styles.fill}>
-      <Texture id="background-weave" />
+      {backdrop ? (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Image source={backdrop} resizeMode="cover" accessible={false} style={styles.backdrop} />
+          <LinearGradient colors={['#030c07a6', '#030c073d', '#030c07df']} style={StyleSheet.absoluteFill} />
+        </View>
+      ) : <Texture id="background-weave" />}
       <SafeAreaView style={styles.fill}>
         <View style={styles.fill}>
           {goldFrame && <View pointerEvents="none" style={styles.goldFrame}>
@@ -122,15 +129,15 @@ export function BottomNavigation({ current, compact = false }: { current: CopyKe
   );
 }
 
-export function Screen({ title, children, tabs, centered = false, goldFrame = false, wide = false }: {
-  title?: CopyKey; children: ReactNode; tabs?: CopyKey; centered?: boolean; goldFrame?: boolean; wide?: boolean;
+export function Screen({ title, children, tabs, centered = false, goldFrame = false, wide = false, backdrop }: {
+  title?: CopyKey; children: ReactNode; tabs?: CopyKey; centered?: boolean; goldFrame?: boolean; wide?: boolean; backdrop?: ImageSourcePropType;
 }) {
   const t = useCopy();
   const landscape = useLandscapeLayout();
   return (
-    <GameBackground goldFrame={goldFrame}>
+    <GameBackground goldFrame={goldFrame} backdrop={backdrop}>
       {title && <ScreenHeader title={t(title)} compact={landscape} />}
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+      <ScrollView keyboardShouldPersistTaps="handled" alwaysBounceVertical={false} contentContainerStyle={styles.scroll}>
         <View style={[styles.content, centered && styles.centeredContent, wide && styles.wideContent, landscape && styles.landscapeContent]}>{children}</View>
       </ScrollView>
       {tabs && <BottomNavigation current={tabs} compact={landscape} />}
@@ -191,12 +198,12 @@ const avatars = [
   require('../assets/avatar-bora.png'), require('../assets/avatar-dritan.png'),
 ];
 
-export function PlayerAvatar({ variant, size = 44, active = false }: {
-  variant: number; size?: number; active?: boolean;
+export function PlayerAvatar({ variant, size = 44, active = false, square = false }: {
+  variant: number; size?: number; active?: boolean; square?: boolean;
 }) {
   return (
     <Image source={avatars[variant] ?? avatars[0]} accessible={false}
-      style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }, active && styles.activeAvatar]} />
+      style={[styles.avatar, { width: size, height: size, borderRadius: square ? 6 : size / 2 }, active && styles.activeAvatar]} />
   );
 }
 
@@ -215,7 +222,7 @@ export function ProgressBar({ value, label, duration = motion.reveal }: {
   const fill = useAnimatedStyle(() => ({ width: `${progress.value}%` as const }));
   return (
     <View accessibilityRole="progressbar" accessibilityLabel={label}
-      accessibilityValue={{ min: 0, max: 100, now: percent }} style={styles.progress}>
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }} style={styles.progress}>
       <Animated.View style={[styles.progressFill, fill]}>
         <LinearGradient colors={gradients.gold} style={styles.fill} />
       </Animated.View>
@@ -248,7 +255,7 @@ export function GameModal({ title, children, onClose, primaryAction }: {
 }) {
   const t = useCopy();
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible transparent animationType="fade" supportedOrientations={['landscape']} onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.scrim} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View accessibilityViewIsModal style={styles.modal}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.modalContent}>
@@ -276,6 +283,7 @@ export function ErrorState({ message }: { message: string }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  backdrop: { width: '100%', height: '100%' },
   goldFrame: {
     position: 'absolute', top: 4, right: 4, bottom: 4, left: 4,
     borderRadius: 22, borderWidth: 1, borderColor: colors.gold, padding: 3,

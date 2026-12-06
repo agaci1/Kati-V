@@ -114,6 +114,7 @@ export const copy = {
   leaderboardYou: ['Ti', 'You'],
   countryAlbania: ['Shqipëri', 'Albania'],
   countryKosovo: ['Kosovë', 'Kosovo'],
+  leadingCard: ['Letra udhëheqëse', 'Leading card'],
   rankPlace: ['Vendi', 'Place'],
   rankRating: ['Pikët e renditjes', 'Rating points'],
   leaderboard: ['Renditja', 'Leaderboard'],

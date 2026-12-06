@@ -16,14 +16,8 @@ const artEntrance = FadeInUp.duration(700).reduceMotion(ReduceMotion.System);
 const copyEntrance = FadeInDown.duration(560).delay(110).reduceMotion(ReduceMotion.System);
 
 function IntroVideo() {
-  const player = useVideoPlayer(introVideo);
+  const player = useVideoPlayer(introVideo, (video) => { video.play(); });
   const [showVideo, setShowVideo] = useState(false);
-
-  useFocusEffect(useCallback(() => {
-    player.currentTime = 0;
-    player.play();
-    return () => player.pause();
-  }, [player]));
 
   return (
     <VideoView
@@ -41,6 +35,11 @@ function IntroVideo() {
 export function IntroLayout({ children, onBack }: { children: ReactNode; onBack?: () => void }) {
   const t = useCopy();
   const reduceMotion = useReducedMotion();
+  const [focused, setFocused] = useState(false);
+  useFocusEffect(useCallback(() => {
+    setFocused(true);
+    return () => setFocused(false);
+  }, []));
   const { width, height, fontScale } = useWindowDimensions();
   const sideBySide = width > height && width >= 600 && fontScale < 1.6;
   const videoSpace = height * 0.82 - (onBack ? sizes.touch : 0);
@@ -70,7 +69,7 @@ export function IntroLayout({ children, onBack }: { children: ReactNode; onBack?
             >
               <View style={[styles.videoFrame, { width: videoWidth }]}>
                 <Image source={introStill} resizeMode="contain" style={styles.still} />
-                {!reduceMotion && <IntroVideo />}
+                {focused && !reduceMotion && <IntroVideo />}
               </View>
             </Animated.View>
             <Animated.View entering={copyEntrance} style={[styles.copy, sideBySide && styles.copyColumn]}>

@@ -2,6 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HorizontalCards } from './card-carousel';
 import { previewLimit, rankPlayers } from './ranking';
 import { samplePlayers } from './demo';
@@ -23,8 +24,10 @@ function RankCard({ player, rank, width }: { player: (typeof samplePlayers)[numb
   const finishIndex = Math.min(rank - 1, rankFinishes.length - 1);
   const finish = rankFinishes[finishIndex];
   const rating = player.rating.toLocaleString();
-  const { height } = useWindowDimensions();
-  const artHeight = Math.min(240, width - 8, Math.max(135, height * 0.48));
+  const { width: windowWidth, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const artBudget = windowWidth > height ? height - insets.top - insets.bottom - 235 : height * 0.48;
+  const artHeight = Math.max(64, Math.min(240, width - 8, artBudget));
 
   return (
     <View accessible accessibilityLabel={`${t('rankPlace')} ${rank}, ${player.name}, ${t('rankRating')} ${rating}`}
@@ -76,7 +79,7 @@ export function LeaderboardScreen() {
         ...leaders.map(({ player, rank }) => <RankCard key={player.id} player={player} rank={rank} width={width} />),
         <View key="all-players" style={[styles.card, styles.allCard, { width }]}>
           <LinearGradient colors={['#19563c', '#081d14']} style={styles.allCardInner}>
-            <Icon name="format-list-numbered" size={38} />
+            <Icon name="format-list-numbered" size={24} />
             <Body center>{t('leaderboardTop100')}</Body>
             <GoldButton label={t('allPlayers')} onPress={() => router.push('/leaderboard-all')} />
           </LinearGradient>
@@ -92,7 +95,7 @@ const styles = StyleSheet.create({
   card: { ...goldShadow, borderRadius: 18, borderWidth: 1, padding: 2 },
   allCard: { borderColor: colors.goldBorder, backgroundColor: colors.emerald },
   allCardInner: {
-    flex: 1, minHeight: 145, justifyContent: 'center', gap: spacing.sm,
+    flex: 1, minHeight: 94, justifyContent: 'center', gap: spacing.xs,
     padding: spacing.sm, borderRadius: 15,
   },
   cardFace: { flex: 1, borderRadius: 15, borderWidth: 1, overflow: 'hidden' },
